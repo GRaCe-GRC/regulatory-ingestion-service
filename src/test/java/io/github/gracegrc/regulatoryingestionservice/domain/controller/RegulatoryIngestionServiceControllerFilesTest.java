@@ -10,7 +10,7 @@ import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.IngestionS
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
-import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryFileContentService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileContentService;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;

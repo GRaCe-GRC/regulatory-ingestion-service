@@ -13,6 +13,9 @@ import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.Regulatory
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFrameworkResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileContentRequestDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiIngestionStatus;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -82,6 +85,26 @@ public class RegulatoryApiServiceImpl implements RegulatoryApiService {
 	@Override
 	public RegulatoryFileResponseDto findFileById(UUID id) {
 		return RegulatoryFileMapper.toResponseDto(regulatoryApiClient.findFileById(id));
+	}
+
+	@Override
+	public RegulatoryApiFileResponseDto findRegulatoryApiFile(UUID id) {
+		return regulatoryApiClient.findFileById(id);
+	}
+
+	@Override
+	public RegulatoryApiFileResponseDto storeFileContent(UUID id, RegulatoryApiFileContentRequestDto request) {
+		return regulatoryApiClient.storeFileContent(id, request);
+	}
+
+	@Override
+	public void updateFileIngestionStatus(UUID id, RegulatoryApiIngestionStatus status) {
+		regulatoryApiClient.updateFileIngestionStatus(id, status);
+	}
+
+	@Override
+	public void deleteFile(UUID id) {
+		regulatoryApiClient.deleteFile(id);
 	}
 
 	@Override

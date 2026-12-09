@@ -9,7 +9,7 @@ import static org.mockito.BDDMockito.willThrow;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFrameworkRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFrameworkResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
-import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryFileContentService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileContentService;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;

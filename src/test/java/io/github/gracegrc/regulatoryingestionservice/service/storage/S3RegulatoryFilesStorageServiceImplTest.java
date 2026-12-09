@@ -1,10 +1,13 @@
 package io.github.gracegrc.regulatoryingestionservice.service.storage;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 
 import io.github.gracegrc.regulatoryingestionservice.boot.client.S3RegulatoryFilesStorageClient;
+import io.github.gracegrc.regulatoryingestionservice.service.model.exception.S3RegulatoryFilesStorageException;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -14,6 +17,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.io.ByteArrayResource;
+import software.amazon.awssdk.core.exception.SdkClientException;
 
 @ExtendWith(MockitoExtension.class)
 class S3RegulatoryFilesStorageServiceImplTest {
@@ -51,6 +55,38 @@ class S3RegulatoryFilesStorageServiceImplTest {
 		s3RegulatoryFilesStorageService.delete(KEY);
 
 		then(s3RegulatoryFilesStorageClient).should().delete(KEY);
+	}
+
+	@Test
+	void putWhenS3FailsThrowsItsOwnException() {
+		ByteArrayResource content = new ByteArrayResource(CONTENT);
+		SdkClientException failure = SdkClientException.create("S3 down");
+		willThrow(failure).given(s3RegulatoryFilesStorageClient)
+			.put(KEY, "application/pdf", CONTENT.length, "a".repeat(64), content);
+
+		assertThatThrownBy(
+				() -> s3RegulatoryFilesStorageService.put(KEY, "application/pdf", CONTENT.length, "a".repeat(64), content))
+			.isInstanceOf(S3RegulatoryFilesStorageException.class)
+			.hasMessage("S3 down")
+			.hasCause(failure);
+	}
+
+	@Test
+	void getWhenS3FailsThrowsItsOwnException() {
+		given(s3RegulatoryFilesStorageClient.get(KEY)).willThrow(SdkClientException.create("S3 down"));
+
+		assertThatThrownBy(() -> s3RegulatoryFilesStorageService.get(KEY))
+			.isInstanceOf(S3RegulatoryFilesStorageException.class)
+			.hasMessage("S3 down");
+	}
+
+	@Test
+	void deleteWhenS3FailsThrowsItsOwnException() {
+		willThrow(SdkClientException.create("S3 down")).given(s3RegulatoryFilesStorageClient).delete(KEY);
+
+		assertThatThrownBy(() -> s3RegulatoryFilesStorageService.delete(KEY))
+			.isInstanceOf(S3RegulatoryFilesStorageException.class)
+			.hasMessage("S3 down");
 	}
 
 }

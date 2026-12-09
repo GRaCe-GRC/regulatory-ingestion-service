@@ -16,10 +16,12 @@ import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.Regulatory
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiAuthorityRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiAuthorityResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileContentRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFrameworkRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFrameworkResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiIngestionStatus;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementResponseDto;
 import java.time.Instant;
@@ -58,7 +60,7 @@ class RegulatoryApiServiceImplTest {
 	private static final LocalDate PUBLISHED = LocalDate.parse("2024-07-09");
 
 	private static final RegulatoryApiFileResponseDto API_FILE = new RegulatoryApiFileResponseDto(FILE_ID,
-			FRAMEWORK_ID, "CRR consolidated text", null, "2024-07", PUBLISHED, IngestionStatus.AWAITING_CONTENT, null,
+			FRAMEWORK_ID, "CRR consolidated text", null, "2024-07", PUBLISHED, RegulatoryApiIngestionStatus.AWAITING_CONTENT, null,
 			null, null, null, null, null, null, null, null, CREATED_AT, "admin-console");
 
 	private static final RegulatoryFileResponseDto FILE = new RegulatoryFileResponseDto(FILE_ID, FRAMEWORK_ID,
@@ -159,6 +161,37 @@ class RegulatoryApiServiceImplTest {
 		given(regulatoryApiClient.findAllFiles(FRAMEWORK_ID)).willReturn(List.of(API_FILE));
 
 		assertThat(regulatoryApiService.findAllFiles(FRAMEWORK_ID)).containsExactly(FILE);
+	}
+
+	@Test
+	void findRegulatoryApiFileReturnsTheClientFileUnchanged() {
+		given(regulatoryApiClient.findFileById(FILE_ID)).willReturn(API_FILE);
+
+		assertThat(regulatoryApiService.findRegulatoryApiFile(FILE_ID)).isSameAs(API_FILE);
+	}
+
+	@Test
+	void storeFileContentDelegatesToTheClient() {
+		RegulatoryApiFileContentRequestDto request = new RegulatoryApiFileContentRequestDto(
+				"files/" + FILE_ID + "/" + "a".repeat(64) + ".pdf", "application/pdf", 590L, "a".repeat(64), "crr.pdf",
+				"UPLOAD", "admin-console");
+		given(regulatoryApiClient.storeFileContent(FILE_ID, request)).willReturn(API_FILE);
+
+		assertThat(regulatoryApiService.storeFileContent(FILE_ID, request)).isSameAs(API_FILE);
+	}
+
+	@Test
+	void updateFileIngestionStatusDelegatesToTheClient() {
+		regulatoryApiService.updateFileIngestionStatus(FILE_ID, RegulatoryApiIngestionStatus.INGESTED);
+
+		then(regulatoryApiClient).should().updateFileIngestionStatus(FILE_ID, RegulatoryApiIngestionStatus.INGESTED);
+	}
+
+	@Test
+	void deleteFileDelegatesToTheClient() {
+		regulatoryApiService.deleteFile(FILE_ID);
+
+		then(regulatoryApiClient).should().deleteFile(FILE_ID);
 	}
 
 	@Test

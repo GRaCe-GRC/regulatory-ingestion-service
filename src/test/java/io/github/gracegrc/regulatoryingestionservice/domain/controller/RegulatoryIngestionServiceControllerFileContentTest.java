@@ -11,10 +11,12 @@ import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.Regulatory
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.EmptyFileException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileHasNoContentException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileHasOtherContentException;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileNotAnnouncedException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileTooLargeException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.NotAPdfException;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileContentService;
+import io.github.gracegrc.regulatoryingestionservice.service.model.exception.S3RegulatoryFilesStorageException;
 import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
-import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryFileContentService;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -200,11 +202,23 @@ class RegulatoryIngestionServiceControllerFileContentTest {
 	@Test
 	void postWhenS3FailsReturnsBadGatewayNamingS3() {
 		given(regulatoryFileContentService.storeContent(eq(ID), any()))
-			.willThrow(SdkClientException.create("Unable to execute HTTP request"));
+			.willThrow(new S3RegulatoryFilesStorageException(SdkClientException.create("Unable to execute HTTP request")));
 
 		assertThat(upload()).hasStatus(HttpStatus.BAD_GATEWAY)
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":502,\"detail\":\"S3 failed: Unable to execute HTTP request\"}");
+	}
+
+	@Test
+	void postWhenTheAnnounceFailsReturnsBadGatewayAskingForARetry() {
+		given(regulatoryFileContentService.storeContent(eq(ID), any()))
+			.willThrow(new FileNotAnnouncedException(ID, SdkClientException.create("Unable to execute HTTP request")));
+
+		assertThat(upload()).hasStatus(HttpStatus.BAD_GATEWAY)
+			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"status\":502,\"detail\":\"File " + ID
+					+ " was stored but not announced. Upload the same file again to retry.\"}");
 	}
 
 	@Test
@@ -266,7 +280,7 @@ class RegulatoryIngestionServiceControllerFileContentTest {
 
 	@Test
 	void getWhenS3FailsReturnsBadGateway() {
-		given(regulatoryFileContentService.findContent(ID)).willThrow(SdkClientException.create("S3 down"));
+		given(regulatoryFileContentService.findContent(ID)).willThrow(new S3RegulatoryFilesStorageException(SdkClientException.create("S3 down")));
 
 		assertThat(mvc.get().uri("/api/v1/files/{id}/content", ID)).hasStatus(HttpStatus.BAD_GATEWAY)
 			.bodyJson()

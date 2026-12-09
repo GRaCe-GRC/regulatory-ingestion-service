@@ -1,16 +1,22 @@
-package io.github.gracegrc.regulatoryingestionservice.service.regulatory;
+package io.github.gracegrc.regulatoryingestionservice.domain.service;
 
-import io.github.gracegrc.regulatoryingestionservice.boot.client.RegulatoryApiClient;
 import io.github.gracegrc.regulatoryingestionservice.domain.mapper.RegulatoryFileMapper;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileContentRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileContentResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.EmptyFileException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileHasNoContentException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileHasOtherContentException;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileNotAnnouncedException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileTooLargeException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.NotAPdfException;
+import io.github.gracegrc.regulatoryingestionservice.service.messaging.SnsRegulationIngestedPublisherService;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileContentRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiIngestionStatus;
+import io.github.gracegrc.regulatoryingestionservice.service.model.event.RegulationIngestedEvent;
+import io.github.gracegrc.regulatoryingestionservice.service.model.exception.S3RegulatoryFilesStorageException;
+import io.github.gracegrc.regulatoryingestionservice.service.model.exception.SnsRegulationIngestedPublishException;
+import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
 import io.github.gracegrc.regulatoryingestionservice.service.storage.S3RegulatoryFilesStorageService;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -19,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.UUID;
@@ -31,7 +38,6 @@ import org.springframework.util.StringUtils;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.multipart.MultipartFile;
-import software.amazon.awssdk.core.exception.SdkException;
 
 @Service
 public class RegulatoryFileContentServiceImpl implements RegulatoryFileContentService {
@@ -42,18 +48,30 @@ public class RegulatoryFileContentServiceImpl implements RegulatoryFileContentSe
 
 	private static final String UPLOAD = "UPLOAD";
 
-	private final RegulatoryApiClient regulatoryApiClient;
+	private static final String REGULATION_INGESTED = "RegulationIngested";
+
+	private static final int REGULATION_INGESTED_VERSION = 1;
+
+	private final RegulatoryApiService regulatoryApiService;
 
 	private final S3RegulatoryFilesStorageService s3RegulatoryFilesStorageService;
 
+	private final SnsRegulationIngestedPublisherService snsRegulationIngestedPublisherService;
+
 	private final DataSize maxFileSize;
 
-	public RegulatoryFileContentServiceImpl(RegulatoryApiClient regulatoryApiClient,
+	private final String bucket;
+
+	public RegulatoryFileContentServiceImpl(RegulatoryApiService regulatoryApiService,
 			S3RegulatoryFilesStorageService s3RegulatoryFilesStorageService,
-			@Value("${ingestion.max-file-size}") DataSize maxFileSize) {
-		this.regulatoryApiClient = regulatoryApiClient;
+			SnsRegulationIngestedPublisherService snsRegulationIngestedPublisherService,
+			@Value("${ingestion.max-file-size}") DataSize maxFileSize,
+			@Value("${regulatory-files.bucket}") String bucket) {
+		this.regulatoryApiService = regulatoryApiService;
 		this.s3RegulatoryFilesStorageService = s3RegulatoryFilesStorageService;
+		this.snsRegulationIngestedPublisherService = snsRegulationIngestedPublisherService;
 		this.maxFileSize = maxFileSize;
+		this.bucket = bucket;
 	}
 
 	@Override
@@ -61,9 +79,10 @@ public class RegulatoryFileContentServiceImpl implements RegulatoryFileContentSe
 		MultipartFile file = request.file();
 		checkPart(file);
 		Digest digest = digest(file);
-		RegulatoryApiFileResponseDto stored = regulatoryApiClient.findFileById(id);
+		RegulatoryApiFileResponseDto stored = regulatoryApiService.findRegulatoryApiFile(id);
 		if (stored.sha256() != null) {
 			if (stored.sha256().equals(digest.sha256())) {
+				announceIfStored(stored);
 				return false;
 			}
 			throw new FileHasOtherContentException(id);
@@ -71,8 +90,9 @@ public class RegulatoryFileContentServiceImpl implements RegulatoryFileContentSe
 		String objectKey = "files/" + id + "/" + digest.sha256() + ".pdf";
 		s3RegulatoryFilesStorageService.put(objectKey, MediaType.APPLICATION_PDF_VALUE, digest.sizeBytes(),
 				digest.sha256(), file);
+		RegulatoryApiFileResponseDto recorded;
 		try {
-			regulatoryApiClient.storeFileContent(id,
+			recorded = regulatoryApiService.storeFileContent(id,
 					new RegulatoryApiFileContentRequestDto(objectKey, MediaType.APPLICATION_PDF_VALUE,
 							digest.sizeBytes(), digest.sha256(), originalFileName(id, file), UPLOAD,
 							request.storedBy()));
@@ -81,12 +101,13 @@ public class RegulatoryFileContentServiceImpl implements RegulatoryFileContentSe
 			deleteObject(objectKey);
 			throw ex;
 		}
+		announceIfStored(recorded);
 		return true;
 	}
 
 	@Override
 	public RegulatoryFileContentResponseDto findContent(UUID id) {
-		RegulatoryApiFileResponseDto file = regulatoryApiClient.findFileById(id);
+		RegulatoryApiFileResponseDto file = regulatoryApiService.findRegulatoryApiFile(id);
 		if (file.objectKey() == null) {
 			throw new FileHasNoContentException(id);
 		}
@@ -95,11 +116,30 @@ public class RegulatoryFileContentServiceImpl implements RegulatoryFileContentSe
 
 	@Override
 	public void deleteFile(UUID id) {
-		RegulatoryApiFileResponseDto file = regulatoryApiClient.findFileById(id);
-		regulatoryApiClient.deleteFile(id);
+		RegulatoryApiFileResponseDto file = regulatoryApiService.findRegulatoryApiFile(id);
+		regulatoryApiService.deleteFile(id);
 		if (file.objectKey() != null) {
 			deleteObject(file.objectKey());
 		}
+	}
+
+	private void announceIfStored(RegulatoryApiFileResponseDto file) {
+		if (file.ingestionStatus() != RegulatoryApiIngestionStatus.STORED) {
+			return;
+		}
+		try {
+			snsRegulationIngestedPublisherService.publish(regulationIngested(file));
+		}
+		catch (SnsRegulationIngestedPublishException ex) {
+			throw new FileNotAnnouncedException(file.id(), ex);
+		}
+		regulatoryApiService.updateFileIngestionStatus(file.id(), RegulatoryApiIngestionStatus.INGESTED);
+	}
+
+	private RegulationIngestedEvent regulationIngested(RegulatoryApiFileResponseDto file) {
+		return new RegulationIngestedEvent(UUID.randomUUID(), REGULATION_INGESTED, REGULATION_INGESTED_VERSION,
+				Instant.now(), file.id(), file.frameworkId(), bucket, file.objectKey(), file.contentType(),
+				file.sizeBytes(), file.sha256(), file.originalFileName(), file.acquisitionMethod());
 	}
 
 	private void checkPart(MultipartFile file) {
@@ -156,7 +196,7 @@ public class RegulatoryFileContentServiceImpl implements RegulatoryFileContentSe
 		try {
 			s3RegulatoryFilesStorageService.delete(objectKey);
 		}
-		catch (SdkException ex) {
+		catch (S3RegulatoryFilesStorageException ex) {
 			log.warn("Could not delete the S3 object {}", objectKey, ex);
 		}
 	}

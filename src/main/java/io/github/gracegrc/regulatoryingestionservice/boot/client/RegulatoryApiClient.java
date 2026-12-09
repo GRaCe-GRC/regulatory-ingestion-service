@@ -6,6 +6,7 @@ import io.github.gracegrc.regulatoryingestionservice.service.model.dto.Regulator
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFrameworkRequestDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiIngestionStatus;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFrameworkResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementResponseDto;
@@ -110,6 +111,13 @@ public class RegulatoryApiClient {
 			.body(request)
 			.retrieve()
 			.body(RegulatoryApiFileResponseDto.class);
+	}
+
+	public void updateFileIngestionStatus(UUID id, RegulatoryApiIngestionStatus status) {
+		regulatoryApiRestClient.put()
+			.uri(FILES_PATH + "/{id}/ingestion-status/{status}", id, status)
+			.retrieve()
+			.toBodilessEntity();
 	}
 
 	public void deleteFile(UUID id) {

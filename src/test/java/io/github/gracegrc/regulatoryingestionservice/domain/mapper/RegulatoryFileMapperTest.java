@@ -8,6 +8,7 @@ import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.Regulatory
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiIngestionStatus;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.time.Instant;
@@ -35,7 +36,7 @@ class RegulatoryFileMapperTest {
 
 	private static final RegulatoryApiFileResponseDto STORED_FILE = new RegulatoryApiFileResponseDto(ID,
 			FRAMEWORK_ID, "CRR consolidated text", "https://example.org/crr.pdf", "2024-07", PUBLISHED,
-			IngestionStatus.INGESTED, OBJECT_KEY, "application/pdf", 1234L, SHA256, "crr.pdf", "UPLOAD", STORED_AT,
+			RegulatoryApiIngestionStatus.INGESTED, OBJECT_KEY, "application/pdf", 1234L, SHA256, "crr.pdf", "UPLOAD", STORED_AT,
 			"admin-console", INGESTED_AT, CREATED_AT, "admin-console");
 
 	@Test
@@ -56,6 +57,18 @@ class RegulatoryFileMapperTest {
 				"https://example.org/crr.pdf", "2024-07", PUBLISHED, IngestionStatus.INGESTED, OBJECT_KEY,
 				"application/pdf", 1234L, SHA256, "crr.pdf", "UPLOAD", STORED_AT, "admin-console", INGESTED_AT,
 				CREATED_AT, "admin-console"));
+	}
+
+	@Test
+	void toIngestionStatusMapsEveryRegulatoryApiStatusByName() {
+		for (RegulatoryApiIngestionStatus status : RegulatoryApiIngestionStatus.values()) {
+			assertThat(RegulatoryFileMapper.toIngestionStatus(status)).hasToString(status.name());
+		}
+	}
+
+	@Test
+	void toIngestionStatusKeepsAMissingStatusMissing() {
+		assertThat(RegulatoryFileMapper.toIngestionStatus(null)).isNull();
 	}
 
 	@Test
