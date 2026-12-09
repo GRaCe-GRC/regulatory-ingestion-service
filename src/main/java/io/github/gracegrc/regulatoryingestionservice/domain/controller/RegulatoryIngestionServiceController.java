@@ -11,7 +11,7 @@ import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.Regulatory
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
-import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryFileContentService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileContentService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;

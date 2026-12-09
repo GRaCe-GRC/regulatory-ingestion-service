@@ -9,6 +9,8 @@ import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
+import software.amazon.awssdk.services.sns.SnsClient;
+import software.amazon.awssdk.services.sns.SnsClientBuilder;
 
 @Configuration
 public class AwsConfig {
@@ -20,6 +22,18 @@ public class AwsConfig {
 			.httpClientBuilder(UrlConnectionHttpClient.builder());
 		if (StringUtils.hasText(endpointUrl)) {
 			builder.endpointOverride(URI.create(endpointUrl)).forcePathStyle(true);
+		}
+		return builder.build();
+	}
+
+	@Bean
+	public SnsClient snsClient(@Value("${aws.region}") String region,
+			@Value("${aws.endpoint-url}") String endpointUrl) {
+		SnsClientBuilder builder = SnsClient.builder()
+			.region(Region.of(region))
+			.httpClientBuilder(UrlConnectionHttpClient.builder());
+		if (StringUtils.hasText(endpointUrl)) {
+			builder.endpointOverride(URI.create(endpointUrl));
 		}
 		return builder.build();
 	}

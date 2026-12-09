@@ -10,10 +10,10 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import io.github.gracegrc.regulatoryingestionservice.boot.RegulatoryApiConfig;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.IngestionStatus;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileContentRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiIngestionStatus;
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -51,7 +51,7 @@ class RegulatoryApiClientFilesTest {
 
 	private static final RegulatoryApiFileResponseDto FILE = new RegulatoryApiFileResponseDto(ID, FRAMEWORK_ID,
 			"CRR consolidated text", "https://example.org/crr.pdf", "2024-07", LocalDate.parse("2024-07-09"),
-			IngestionStatus.AWAITING_CONTENT, null, null, null, null, null, null, null, null, null,
+			RegulatoryApiIngestionStatus.AWAITING_CONTENT, null, null, null, null, null, null, null, null, null,
 			Instant.parse("2026-10-01T10:15:30Z"), "admin-console");
 
 	private static final String SHA256 = "b2afb475952990a9b62d9fc2969c9c67255463c5303ab993c8a9ad1ae6194622";
@@ -70,7 +70,7 @@ class RegulatoryApiClientFilesTest {
 			+ "\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"admin-console\"}";
 
 	private static final RegulatoryApiFileResponseDto STORED_FILE = new RegulatoryApiFileResponseDto(ID,
-			FRAMEWORK_ID, "CRR consolidated text", null, null, null, IngestionStatus.STORED, OBJECT_KEY,
+			FRAMEWORK_ID, "CRR consolidated text", null, null, null, RegulatoryApiIngestionStatus.STORED, OBJECT_KEY,
 			"application/pdf", 590L, SHA256, "crr.pdf", "UPLOAD", Instant.parse("2026-12-09T10:15:30Z"),
 			"admin-console", null, Instant.parse("2026-10-01T10:15:30Z"), "admin-console");
 
@@ -180,7 +180,30 @@ class RegulatoryApiClientFilesTest {
 			.andRespond(withSuccess(STORED_FILE_JSON.replace("\"STORED\"", "\"EXTRACTING\""),
 					MediaType.APPLICATION_JSON));
 
-		assertThat(regulatoryApiClient.findFileById(ID).ingestionStatus()).isEqualTo(IngestionStatus.UNKNOWN);
+		assertThat(regulatoryApiClient.findFileById(ID).ingestionStatus()).isEqualTo(RegulatoryApiIngestionStatus.UNKNOWN);
+	}
+
+	@Test
+	void updateFileIngestionStatusPutsTheStatusInThePathWithoutABody() {
+		server.expect(requestTo("http://regulatory-api.test/api/v1/files/" + ID + "/ingestion-status/INGESTED"))
+			.andExpect(method(HttpMethod.PUT))
+			.andExpect(content().string(""))
+			.andRespond(withSuccess(STORED_FILE_JSON.replace("\"STORED\"", "\"INGESTED\""),
+					MediaType.APPLICATION_JSON));
+
+		regulatoryApiClient.updateFileIngestionStatus(ID, RegulatoryApiIngestionStatus.INGESTED);
+	}
+
+	@Test
+	void updateFileIngestionStatusRefusedKeepsTheConflict() {
+		String problem = "{\"status\":409,\"detail\":\"File " + ID + " cannot change from AWAITING_CONTENT to INGESTED.\"}";
+		server.expect(requestTo("http://regulatory-api.test/api/v1/files/" + ID + "/ingestion-status/INGESTED"))
+			.andExpect(method(HttpMethod.PUT))
+			.andRespond(withStatus(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem));
+
+		assertThatThrownBy(() -> regulatoryApiClient.updateFileIngestionStatus(ID, RegulatoryApiIngestionStatus.INGESTED))
+			.isInstanceOfSatisfying(HttpClientErrorException.class,
+					ex -> assertThat(ex.getResponseBodyAsString()).isEqualTo(problem));
 	}
 
 	@Test

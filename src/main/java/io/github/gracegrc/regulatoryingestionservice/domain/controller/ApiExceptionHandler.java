@@ -3,8 +3,10 @@ package io.github.gracegrc.regulatoryingestionservice.domain.controller;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.EmptyFileException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileHasNoContentException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileHasOtherContentException;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileNotAnnouncedException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileTooLargeException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.NotAPdfException;
+import io.github.gracegrc.regulatoryingestionservice.service.model.exception.S3RegulatoryFilesStorageException;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,7 +27,6 @@ import org.springframework.util.unit.DataSize;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-import software.amazon.awssdk.core.exception.SdkException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -63,9 +64,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ex.getMessage());
 	}
 
-	@ExceptionHandler(SdkException.class)
-	public ResponseEntity<Object> handleStorageFailure(SdkException ex) {
+	@ExceptionHandler(S3RegulatoryFilesStorageException.class)
+	public ResponseEntity<Object> handleStorageFailure(S3RegulatoryFilesStorageException ex) {
 		return badGateway("S3 failed: " + ex.getMessage());
+	}
+
+	@ExceptionHandler(FileNotAnnouncedException.class)
+	public ResponseEntity<Object> handleFileNotAnnounced(FileNotAnnouncedException ex) {
+		return badGateway(ex.getMessage());
 	}
 
 	@ExceptionHandler(RestClientResponseException.class)

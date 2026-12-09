@@ -8,6 +8,9 @@ import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.Regulatory
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFrameworkResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileContentRequestDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiIngestionStatus;
 import java.util.List;
 import java.util.UUID;
 
@@ -34,6 +37,14 @@ public interface RegulatoryApiService {
 	List<RegulatoryFileResponseDto> findAllFiles(UUID frameworkId);
 
 	RegulatoryFileResponseDto findFileById(UUID id);
+
+	RegulatoryApiFileResponseDto findRegulatoryApiFile(UUID id);
+
+	RegulatoryApiFileResponseDto storeFileContent(UUID id, RegulatoryApiFileContentRequestDto request);
+
+	void updateFileIngestionStatus(UUID id, RegulatoryApiIngestionStatus status);
+
+	void deleteFile(UUID id);
 
 	UUID createRequirement(RegulatoryRequirementRequestDto request);
 

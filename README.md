@@ -2,7 +2,7 @@
 
 Acquires regulatory files, stores them and publishes RegulationIngested.
 
-> **Status:** creates, reads and deletes regulatory authorities, frameworks, files and requirements through the [Regulatory API](https://github.com/GRaCe-GRC/regulatory-api), and stores a file's original PDF in Amazon S3.
+> **Status:** creates, reads and deletes regulatory authorities, frameworks, files and requirements through the [Regulatory API](https://github.com/GRaCe-GRC/regulatory-api), stores a file's original PDF in Amazon S3 and announces it with the `RegulationIngested` event on Amazon SNS.
 
 ## Stack
 - Java (latest LTS at setup), Spring Boot (latest stable at setup)
@@ -19,9 +19,10 @@ SERVER_PORT=8081 ./mvnw spring-boot:run
 | Environment variable | Default | Description |
 |---|---|---|
 | `REGULATORY_API_URL` | `http://localhost:8080` | Base URL of the Regulatory API |
-| `AWS_REGION` | `us-east-1` | AWS region of the S3 client |
+| `AWS_REGION` | `us-east-1` | AWS region of the S3 and SNS clients |
 | `AWS_ENDPOINT_URL` | (empty: the AWS endpoints) | Endpoint override, e.g. `http://localhost:4566` for LocalStack; S3 then uses path-style addresses |
 | `REGULATORY_FILES_BUCKET` | `grace-grc-regulatory-files` | Bucket for the originals |
+| `REGULATION_INGESTED_TOPIC_ARN` | `arn:aws:sns:us-east-1:000000000000:regulation-ingested` | SNS topic of the `RegulationIngested` event (the default is the sandbox topic) |
 | `INGESTION_MAX_FILE_SIZE` | `50MB` | Largest accepted file |
 | `INGESTION_MAX_REQUEST_SIZE` | `51MB` | Largest multipart request (the file plus the other parts) |
 
@@ -83,8 +84,12 @@ reading the part (Spring buffers it to disk), reads the file from the Regulatory
 
 - **No content yet:** stores the object `files/{id}/{sha256}.pdf` in S3 (`Content-Type` and the
   SHA-256 checksum, which S3 verifies) and records the metadata with the Regulatory API's
-  `PUT /api/v1/files/{id}/content` (`acquisitionMethod = UPLOAD`); the file becomes `STORED`. `201`.
-- **The same SHA-256 is already stored:** nothing is written. `204`.
+  `PUT /api/v1/files/{id}/content` (`acquisitionMethod = UPLOAD`); the file becomes `STORED`. Then it
+  publishes [`RegulationIngested`](#regulationingested) and sets the status with the Regulatory API's
+  `PUT /api/v1/files/{id}/ingestion-status/INGESTED`. `201`.
+- **The same SHA-256 is already stored:** nothing is written. If the file is still `STORED` (an
+  earlier announce failed), the event is published again and the status set to `INGESTED`: uploading
+  the same file again is the retry. `204`.
 - **Another SHA-256 is already stored:** `409`. A new version of a regulation is a new file.
 
 If the Regulatory API rejects the metadata (`4xx`, for example `409` when a concurrent upload of
@@ -99,6 +104,47 @@ response is still `204` and the key is logged.
 curl -i -F "file=@regulation.pdf;type=application/pdf" -F "storedBy=me" \
   http://localhost:8081/api/v1/files/{id}/content
 curl -o regulation.pdf http://localhost:8081/api/v1/files/{id}/content
+```
+
+## RegulationIngested
+Published to the SNS topic `REGULATION_INGESTED_TOPIC_ARN` after the object is in S3 and the
+Regulatory API has the file in `STORED`, never before. The message body is JSON (the sandbox queue
+`regulatory-engine-regulation-ingested` is subscribed with raw message delivery, so the body arrives
+as is), with the message attribute `eventType = RegulationIngested` (`String`):
+
+```json
+{
+  "eventId": "6f1d0c0e-9b0e-4c55-8f5a-3f2b2c1d4e5f",
+  "eventType": "RegulationIngested",
+  "eventVersion": 1,
+  "occurredAt": "2026-12-09T10:15:30Z",
+  "fileId": "c4d5e6f7-1a2b-4c3d-8e9f-0a1b2c3d4e50",
+  "frameworkId": "8b1e4c2a-5f3d-4a7e-b9c6-1d2e3f4a5b60",
+  "bucket": "grace-grc-regulatory-files",
+  "objectKey": "files/c4d5e6f7-1a2b-4c3d-8e9f-0a1b2c3d4e50/<sha256>.pdf",
+  "contentType": "application/pdf",
+  "sizeBytes": 590,
+  "sha256": "<64 lower-case hex characters>",
+  "originalFileName": "crr.pdf",
+  "acquisitionMethod": "UPLOAD"
+}
+```
+
+`eventId` is new on every publish, including a retry; `eventVersion` changes only on a breaking
+change (new fields are added without a new version). Delivery is at least once: consumers are
+idempotent on (`fileId`, `sha256`) and ignore unknown fields.
+
+| Failure | File | Response |
+|---|---|---|
+| The publish fails | Stays `STORED`, the object is kept | `502`, `File {id} was stored but not announced. Upload the same file again to retry.` |
+| The publish succeeds, setting `INGESTED` fails | Stays `STORED` | The Regulatory API's error (`502`, or its `4xx` unchanged); the retry publishes a duplicate, which consumers absorb |
+
+To read the event in the sandbox (GRaCe-GRC-sandbox, LocalStack on port 4566):
+
+```bash
+docker compose exec localstack awslocal sqs receive-message \
+  --queue-url http://localhost:4566/000000000000/regulatory-engine-regulation-ingested \
+  --message-attribute-names All --wait-time-seconds 5
 ```
 
 ## Requirements API
@@ -132,10 +178,27 @@ Uploads add these problem details:
 | `413` | The file is larger than `INGESTION_MAX_FILE_SIZE` | `The file is larger than 50 MB.` |
 | `415` | The part is not `application/pdf` or does not start with `%PDF-` | `Only PDF files are accepted.` |
 | `502` | S3 fails or cannot be reached | `S3 failed: <reason>` |
+| `502` | SNS fails or cannot be reached after the file was stored | `File {id} was stored but not announced. Upload the same file again to retry.` |
 
-S3 is called from `boot/client/S3RegulatoryFilesStorageClient` with the AWS SDK for Java v2; the
-client is built in `boot/AwsConfig`. `service/storage/S3RegulatoryFilesStorageService` wraps it for the
-service layer, and `service/regulatory/RegulatoryFileContentService` uses that service.
+### Layout of the file content flow
+`domain/service` holds the coordination and business rules; the top-level `service/` package holds
+one isolated piece per external system, which uses only its own client in `boot/client`, never
+another `service/` piece, and never `domain` types (its models live in `service/model`).
+
+| Package | Class | Role |
+|---|---|---|
+| `domain/service` | `RegulatoryFileContentService(Impl)` | PDF checks, same or other content, S3 put → metadata → publish → `INGESTED`, the retry and the cleanup rules |
+| `service/regulatory` | `RegulatoryApiService(Impl)` | The Regulatory API, through `boot/client/RegulatoryApiClient` |
+| `service/storage` | `S3RegulatoryFilesStorageService(Impl)` | S3, through `boot/client/S3RegulatoryFilesStorageClient` |
+| `service/messaging` | `SnsRegulationIngestedPublisherService(Impl)` | SNS, through `boot/client/SnsRegulationIngestedPublisherClient` |
+| `service/model/event` | `RegulationIngestedEvent` | The event record, built by `domain/service` |
+| `service/model/exception` | `S3RegulatoryFilesStorageException`, `SnsRegulationIngestedPublishException` | AWS SDK failures, wrapped by the storage and publisher pieces |
+
+The S3 and SNS clients are built in `boot/AwsConfig` (AWS SDK for Java v2). `ApiExceptionHandler`
+turns `S3RegulatoryFilesStorageException` into `502` `S3 failed: <reason>`; `domain/service` turns
+`SnsRegulationIngestedPublishException` into `FileNotAnnouncedException` (it adds the file id), which
+becomes the `502` above. `domain/mapper/RegulatoryFileMapper` maps the Regulatory API's
+`RegulatoryApiIngestionStatus` to this service's `IngestionStatus`.
 
 ## Test and build
 ```bash

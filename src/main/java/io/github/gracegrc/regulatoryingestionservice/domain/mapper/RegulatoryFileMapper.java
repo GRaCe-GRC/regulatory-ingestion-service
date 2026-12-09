@@ -1,10 +1,12 @@
 package io.github.gracegrc.regulatoryingestionservice.domain.mapper;
 
+import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.IngestionStatus;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileContentResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiIngestionStatus;
 import java.io.InputStream;
 
 public final class RegulatoryFileMapper {
@@ -19,7 +21,7 @@ public final class RegulatoryFileMapper {
 
 	public static RegulatoryFileResponseDto toResponseDto(RegulatoryApiFileResponseDto file) {
 		return new RegulatoryFileResponseDto(file.id(), file.frameworkId(), file.title(), file.sourceUrl(),
-				file.versionLabel(), file.publicationDate(), file.ingestionStatus(), file.objectKey(),
+				file.versionLabel(), file.publicationDate(), toIngestionStatus(file.ingestionStatus()), file.objectKey(),
 				file.contentType(), file.sizeBytes(), file.sha256(), file.originalFileName(), file.acquisitionMethod(),
 				file.storedAt(), file.storedBy(), file.ingestedAt(), file.createdAt(), file.createdBy());
 	}
@@ -28,6 +30,10 @@ public final class RegulatoryFileMapper {
 			InputStream content) {
 		return new RegulatoryFileContentResponseDto(content, file.contentType(), file.sizeBytes(), file.sha256(),
 				file.originalFileName());
+	}
+
+	public static IngestionStatus toIngestionStatus(RegulatoryApiIngestionStatus status) {
+		return status != null ? IngestionStatus.valueOf(status.name()) : null;
 	}
 
 }

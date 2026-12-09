@@ -1,9 +1,11 @@
 package io.github.gracegrc.regulatoryingestionservice.service.storage;
 
 import io.github.gracegrc.regulatoryingestionservice.boot.client.S3RegulatoryFilesStorageClient;
+import io.github.gracegrc.regulatoryingestionservice.service.model.exception.S3RegulatoryFilesStorageException;
 import java.io.InputStream;
 import org.springframework.core.io.InputStreamSource;
 import org.springframework.stereotype.Service;
+import software.amazon.awssdk.core.exception.SdkException;
 
 @Service
 public class S3RegulatoryFilesStorageServiceImpl implements S3RegulatoryFilesStorageService {
@@ -16,17 +18,32 @@ public class S3RegulatoryFilesStorageServiceImpl implements S3RegulatoryFilesSto
 
 	@Override
 	public void put(String key, String contentType, long sizeBytes, String sha256, InputStreamSource content) {
-		s3RegulatoryFilesStorageClient.put(key, contentType, sizeBytes, sha256, content);
+		try {
+			s3RegulatoryFilesStorageClient.put(key, contentType, sizeBytes, sha256, content);
+		}
+		catch (SdkException ex) {
+			throw new S3RegulatoryFilesStorageException(ex);
+		}
 	}
 
 	@Override
 	public InputStream get(String key) {
-		return s3RegulatoryFilesStorageClient.get(key);
+		try {
+			return s3RegulatoryFilesStorageClient.get(key);
+		}
+		catch (SdkException ex) {
+			throw new S3RegulatoryFilesStorageException(ex);
+		}
 	}
 
 	@Override
 	public void delete(String key) {
-		s3RegulatoryFilesStorageClient.delete(key);
+		try {
+			s3RegulatoryFilesStorageClient.delete(key);
+		}
+		catch (SdkException ex) {
+			throw new S3RegulatoryFilesStorageException(ex);
+		}
 	}
 
 }

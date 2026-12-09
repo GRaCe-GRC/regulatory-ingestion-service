@@ -20,6 +20,9 @@ aws:
 regulatory-files:
   bucket: ${REGULATORY_FILES_BUCKET:grace-grc-regulatory-files}
 
+regulation-ingested:
+  topic-arn: ${REGULATION_INGESTED_TOPIC_ARN:arn:aws:sns:us-east-1:000000000000:regulation-ingested}
+
 management:
   endpoints:
     web:

@@ -1,4 +1,4 @@
-package io.github.gracegrc.regulatoryingestionservice.service.regulatory;
+package io.github.gracegrc.regulatoryingestionservice.domain.service;
 
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileContentRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileContentResponseDto;
