@@ -5,6 +5,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import io.github.gracegrc.regulatoryingestionservice.boot.client.RegulatoryApiClient;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.IngestionStatus;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryAuthorityRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryAuthorityResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileRequestDto;
@@ -57,10 +58,12 @@ class RegulatoryApiServiceImplTest {
 	private static final LocalDate PUBLISHED = LocalDate.parse("2024-07-09");
 
 	private static final RegulatoryApiFileResponseDto API_FILE = new RegulatoryApiFileResponseDto(FILE_ID,
-			FRAMEWORK_ID, "CRR consolidated text", null, "2024-07", PUBLISHED, CREATED_AT, "admin-console");
+			FRAMEWORK_ID, "CRR consolidated text", null, "2024-07", PUBLISHED, IngestionStatus.AWAITING_CONTENT, null,
+			null, null, null, null, null, null, null, null, CREATED_AT, "admin-console");
 
 	private static final RegulatoryFileResponseDto FILE = new RegulatoryFileResponseDto(FILE_ID, FRAMEWORK_ID,
-			"CRR consolidated text", null, "2024-07", PUBLISHED, CREATED_AT, "admin-console");
+			"CRR consolidated text", null, "2024-07", PUBLISHED, IngestionStatus.AWAITING_CONTENT, null, null, null,
+			null, null, null, null, null, null, CREATED_AT, "admin-console");
 
 	private static final UUID REQUIREMENT_ID = UUID.fromString("e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a50");
 
@@ -163,13 +166,6 @@ class RegulatoryApiServiceImplTest {
 		given(regulatoryApiClient.findFileById(FILE_ID)).willReturn(API_FILE);
 
 		assertThat(regulatoryApiService.findFileById(FILE_ID)).isEqualTo(FILE);
-	}
-
-	@Test
-	void deleteFileAsksTheClientToDeleteIt() {
-		regulatoryApiService.deleteFile(FILE_ID);
-
-		then(regulatoryApiClient).should().deleteFile(FILE_ID);
 	}
 
 	@Test

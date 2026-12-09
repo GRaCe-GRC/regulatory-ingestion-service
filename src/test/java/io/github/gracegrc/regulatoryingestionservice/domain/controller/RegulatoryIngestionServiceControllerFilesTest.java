@@ -6,9 +6,11 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willThrow;
 
+import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.IngestionStatus;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
+import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryFileContentService;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -36,14 +38,17 @@ class RegulatoryIngestionServiceControllerFilesTest {
 			+ "\",\"title\":\"CRR consolidated text\",\"publicationDate\":\"2024-07-09\",\"createdBy\":\"admin-console\"}";
 
 	private static final RegulatoryFileResponseDto FILE = new RegulatoryFileResponseDto(ID, FRAMEWORK_ID,
-			"CRR consolidated text", null, null, LocalDate.parse("2024-07-09"), Instant.parse("2026-10-01T10:15:30Z"),
-			"admin-console");
+			"CRR consolidated text", null, null, LocalDate.parse("2024-07-09"), IngestionStatus.AWAITING_CONTENT, null,
+			null, null, null, null, null, null, null, null, Instant.parse("2026-10-01T10:15:30Z"), "admin-console");
 
 	@Autowired
 	private MockMvcTester mvc;
 
 	@MockitoBean
 	private RegulatoryApiService regulatoryApiService;
+
+	@MockitoBean
+	private RegulatoryFileContentService regulatoryFileContentService;
 
 	private static HttpClientErrorException clientError(HttpStatus status, String problem) {
 		HttpHeaders headers = new HttpHeaders();
@@ -117,6 +122,7 @@ class RegulatoryIngestionServiceControllerFilesTest {
 		assertThat(mvc.get().uri("/api/v1/files/{id}", ID)).hasStatusOk()
 			.bodyJson()
 			.isLenientlyEqualTo("{\"id\":\"" + ID + "\",\"publicationDate\":\"2024-07-09\","
+					+ "\"ingestionStatus\":\"AWAITING_CONTENT\",\"sha256\":null,"
 					+ "\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"admin-console\"}");
 	}
 
@@ -134,14 +140,14 @@ class RegulatoryIngestionServiceControllerFilesTest {
 	@Test
 	void deleteReturnsNoContent() {
 		assertThat(mvc.delete().uri("/api/v1/files/{id}", ID)).hasStatus(HttpStatus.NO_CONTENT).body().isEmpty();
-		then(regulatoryApiService).should().deleteFile(ID);
+		then(regulatoryFileContentService).should().deleteFile(ID);
 	}
 
 	@Test
 	void deleteOfAFileWithRequirementsReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"File " + ID
 				+ " has requirements. Delete them first.\"}";
-		willThrow(clientError(HttpStatus.CONFLICT, problem)).given(regulatoryApiService).deleteFile(ID);
+		willThrow(clientError(HttpStatus.CONFLICT, problem)).given(regulatoryFileContentService).deleteFile(ID);
 
 		assertThat(mvc.delete().uri("/api/v1/files/{id}", ID)).hasStatus(HttpStatus.CONFLICT)
 			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)

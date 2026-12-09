@@ -2,6 +2,8 @@ package io.github.gracegrc.regulatoryingestionservice.domain.controller;
 
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryAuthorityRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryAuthorityResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileContentRequestDto;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileContentResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFrameworkRequestDto;
@@ -9,14 +11,20 @@ import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.Regulatory
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
+import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryFileContentService;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,8 +40,12 @@ public class RegulatoryIngestionServiceController {
 
 	private final RegulatoryApiService regulatoryApiService;
 
-	public RegulatoryIngestionServiceController(RegulatoryApiService regulatoryApiService) {
+	private final RegulatoryFileContentService regulatoryFileContentService;
+
+	public RegulatoryIngestionServiceController(RegulatoryApiService regulatoryApiService,
+			RegulatoryFileContentService regulatoryFileContentService) {
 		this.regulatoryApiService = regulatoryApiService;
+		this.regulatoryFileContentService = regulatoryFileContentService;
 	}
 
 	@PostMapping("/authorities")
@@ -96,7 +108,28 @@ public class RegulatoryIngestionServiceController {
 	@DeleteMapping("/files/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deleteFile(@PathVariable UUID id) {
-		regulatoryApiService.deleteFile(id);
+		regulatoryFileContentService.deleteFile(id);
+	}
+
+	@PostMapping(path = "/files/{id}/content", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public ResponseEntity<Void> storeFileContent(@PathVariable UUID id,
+			@Valid @ModelAttribute RegulatoryFileContentRequestDto request) {
+		if (!regulatoryFileContentService.storeContent(id, request)) {
+			return ResponseEntity.noContent().build();
+		}
+		return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentRequest().build().toUri()).build();
+	}
+
+	@GetMapping("/files/{id}/content")
+	public ResponseEntity<InputStreamResource> findFileContent(@PathVariable UUID id) {
+		RegulatoryFileContentResponseDto content = regulatoryFileContentService.findContent(id);
+		return ResponseEntity.ok()
+			.contentType(MediaType.parseMediaType(content.contentType()))
+			.contentLength(content.sizeBytes())
+			.eTag(content.sha256())
+			.headers(headers -> headers.setContentDisposition(
+					ContentDisposition.attachment().filename(content.originalFileName(), StandardCharsets.UTF_8).build()))
+			.body(new InputStreamResource(content.content()));
 	}
 
 	@PostMapping("/requirements")

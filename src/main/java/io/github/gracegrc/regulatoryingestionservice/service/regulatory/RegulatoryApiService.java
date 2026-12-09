@@ -35,8 +35,6 @@ public interface RegulatoryApiService {
 
 	RegulatoryFileResponseDto findFileById(UUID id);
 
-	void deleteFile(UUID id);
-
 	UUID createRequirement(RegulatoryRequirementRequestDto request);
 
 	List<RegulatoryRequirementResponseDto> findAllRequirements(UUID fileId, UUID parentId);

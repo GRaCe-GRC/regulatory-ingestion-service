@@ -1,9 +1,11 @@
 package io.github.gracegrc.regulatoryingestionservice.domain.mapper;
 
+import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileContentResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileResponseDto;
+import java.io.InputStream;
 
 public final class RegulatoryFileMapper {
 
@@ -17,7 +19,15 @@ public final class RegulatoryFileMapper {
 
 	public static RegulatoryFileResponseDto toResponseDto(RegulatoryApiFileResponseDto file) {
 		return new RegulatoryFileResponseDto(file.id(), file.frameworkId(), file.title(), file.sourceUrl(),
-				file.versionLabel(), file.publicationDate(), file.createdAt(), file.createdBy());
+				file.versionLabel(), file.publicationDate(), file.ingestionStatus(), file.objectKey(),
+				file.contentType(), file.sizeBytes(), file.sha256(), file.originalFileName(), file.acquisitionMethod(),
+				file.storedAt(), file.storedBy(), file.ingestedAt(), file.createdAt(), file.createdBy());
+	}
+
+	public static RegulatoryFileContentResponseDto toContentResponseDto(RegulatoryApiFileResponseDto file,
+			InputStream content) {
+		return new RegulatoryFileContentResponseDto(content, file.contentType(), file.sizeBytes(), file.sha256(),
+				file.originalFileName());
 	}
 
 }
