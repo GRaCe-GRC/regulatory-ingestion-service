@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.willThrow;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
+import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryFileContentService;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
@@ -45,6 +46,9 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 
 	@MockitoBean
 	private RegulatoryApiService regulatoryApiService;
+
+	@MockitoBean
+	private RegulatoryFileContentService regulatoryFileContentService;
 
 	private static HttpClientErrorException clientError(HttpStatus status, String problem) {
 		HttpHeaders headers = new HttpHeaders();

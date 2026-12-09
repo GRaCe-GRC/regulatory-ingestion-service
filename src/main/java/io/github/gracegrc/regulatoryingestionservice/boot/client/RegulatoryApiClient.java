@@ -2,6 +2,7 @@ package io.github.gracegrc.regulatoryingestionservice.boot.client;
 
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiAuthorityRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiAuthorityResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileContentRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFrameworkRequestDto;
@@ -99,6 +100,14 @@ public class RegulatoryApiClient {
 	public RegulatoryApiFileResponseDto findFileById(UUID id) {
 		return regulatoryApiRestClient.get()
 			.uri(FILES_PATH + "/{id}", id)
+			.retrieve()
+			.body(RegulatoryApiFileResponseDto.class);
+	}
+
+	public RegulatoryApiFileResponseDto storeFileContent(UUID id, RegulatoryApiFileContentRequestDto request) {
+		return regulatoryApiRestClient.put()
+			.uri(FILES_PATH + "/{id}/content", id)
+			.body(request)
 			.retrieve()
 			.body(RegulatoryApiFileResponseDto.class);
 	}

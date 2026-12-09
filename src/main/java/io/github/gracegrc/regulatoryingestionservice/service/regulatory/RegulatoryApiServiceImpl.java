@@ -85,11 +85,6 @@ public class RegulatoryApiServiceImpl implements RegulatoryApiService {
 	}
 
 	@Override
-	public void deleteFile(UUID id) {
-		regulatoryApiClient.deleteFile(id);
-	}
-
-	@Override
 	public UUID createRequirement(RegulatoryRequirementRequestDto request) {
 		return regulatoryApiClient.createRequirement(RegulatoryRequirementMapper.toRegulatoryApiRequest(request));
 	}

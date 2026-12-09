@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.willThrow;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryAuthorityRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryAuthorityResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
+import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryFileContentService;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
@@ -41,6 +42,9 @@ class RegulatoryIngestionServiceControllerTest {
 
 	@MockitoBean
 	private RegulatoryApiService regulatoryApiService;
+
+	@MockitoBean
+	private RegulatoryFileContentService regulatoryFileContentService;
 
 	@Test
 	void postCreatesTheAuthorityAndReturnsAnEmptyBody() {

@@ -10,6 +10,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import io.github.gracegrc.regulatoryingestionservice.boot.RegulatoryApiConfig;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.IngestionStatus;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileContentRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileResponseDto;
 import java.net.URI;
@@ -25,6 +27,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
@@ -41,11 +44,35 @@ class RegulatoryApiClientFilesTest {
 	private static final String FILE_JSON = "{\"id\":\"" + ID + "\",\"frameworkId\":\"" + FRAMEWORK_ID
 			+ "\",\"title\":\"CRR consolidated text\",\"sourceUrl\":\"https://example.org/crr.pdf\","
 			+ "\"versionLabel\":\"2024-07\",\"publicationDate\":\"2024-07-09\","
+			+ "\"ingestionStatus\":\"AWAITING_CONTENT\",\"objectKey\":null,\"contentType\":null,\"sizeBytes\":null,"
+			+ "\"sha256\":null,\"originalFileName\":null,\"acquisitionMethod\":null,\"storedAt\":null,"
+			+ "\"storedBy\":null,\"ingestedAt\":null,"
 			+ "\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"admin-console\"}";
 
 	private static final RegulatoryApiFileResponseDto FILE = new RegulatoryApiFileResponseDto(ID, FRAMEWORK_ID,
 			"CRR consolidated text", "https://example.org/crr.pdf", "2024-07", LocalDate.parse("2024-07-09"),
+			IngestionStatus.AWAITING_CONTENT, null, null, null, null, null, null, null, null, null,
 			Instant.parse("2026-10-01T10:15:30Z"), "admin-console");
+
+	private static final String SHA256 = "b2afb475952990a9b62d9fc2969c9c67255463c5303ab993c8a9ad1ae6194622";
+
+	private static final String OBJECT_KEY = "files/" + ID + "/" + SHA256 + ".pdf";
+
+	private static final RegulatoryApiFileContentRequestDto CONTENT_REQUEST = new RegulatoryApiFileContentRequestDto(
+			OBJECT_KEY, "application/pdf", 590L, SHA256, "crr.pdf", "UPLOAD", "admin-console");
+
+	private static final String STORED_FILE_JSON = "{\"id\":\"" + ID + "\",\"frameworkId\":\"" + FRAMEWORK_ID
+			+ "\",\"title\":\"CRR consolidated text\",\"sourceUrl\":null,\"versionLabel\":null,"
+			+ "\"publicationDate\":null,\"ingestionStatus\":\"STORED\",\"objectKey\":\"" + OBJECT_KEY + "\","
+			+ "\"contentType\":\"application/pdf\",\"sizeBytes\":590,\"sha256\":\"" + SHA256 + "\","
+			+ "\"originalFileName\":\"crr.pdf\",\"acquisitionMethod\":\"UPLOAD\","
+			+ "\"storedAt\":\"2026-12-09T10:15:30Z\",\"storedBy\":\"admin-console\",\"ingestedAt\":null,"
+			+ "\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"admin-console\"}";
+
+	private static final RegulatoryApiFileResponseDto STORED_FILE = new RegulatoryApiFileResponseDto(ID,
+			FRAMEWORK_ID, "CRR consolidated text", null, null, null, IngestionStatus.STORED, OBJECT_KEY,
+			"application/pdf", 590L, SHA256, "crr.pdf", "UPLOAD", Instant.parse("2026-12-09T10:15:30Z"),
+			"admin-console", null, Instant.parse("2026-10-01T10:15:30Z"), "admin-console");
 
 	private static final RegulatoryApiFileRequestDto REQUEST = new RegulatoryApiFileRequestDto(FRAMEWORK_ID,
 			"CRR consolidated text", "https://example.org/crr.pdf", "2024-07", LocalDate.parse("2024-07-09"),
@@ -108,6 +135,52 @@ class RegulatoryApiClientFilesTest {
 			.andRespond(withSuccess(FILE_JSON, MediaType.APPLICATION_JSON));
 
 		assertThat(regulatoryApiClient.findFileById(ID)).isEqualTo(FILE);
+	}
+
+	@Test
+	void storeFileContentPutsTheMetadataAndReturnsTheStoredFile() {
+		server.expect(requestTo("http://regulatory-api.test/api/v1/files/" + ID + "/content"))
+			.andExpect(method(HttpMethod.PUT))
+			.andExpect(content().json("{\"objectKey\":\"" + OBJECT_KEY + "\",\"contentType\":\"application/pdf\","
+					+ "\"sizeBytes\":590,\"sha256\":\"" + SHA256 + "\",\"originalFileName\":\"crr.pdf\","
+					+ "\"acquisitionMethod\":\"UPLOAD\",\"storedBy\":\"admin-console\"}", JsonCompareMode.STRICT))
+			.andRespond(withSuccess(STORED_FILE_JSON, MediaType.APPLICATION_JSON));
+
+		assertThat(regulatoryApiClient.storeFileContent(ID, CONTENT_REQUEST)).isEqualTo(STORED_FILE);
+	}
+
+	@Test
+	void storeFileContentWithOtherContentKeepsTheConflict() {
+		String problem = "{\"status\":409,\"detail\":\"File " + ID
+				+ " already has content. Create a new file for a new version.\"}";
+		server.expect(requestTo("http://regulatory-api.test/api/v1/files/" + ID + "/content"))
+			.andExpect(method(HttpMethod.PUT))
+			.andRespond(withStatus(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem));
+
+		assertThatThrownBy(() -> regulatoryApiClient.storeFileContent(ID, CONTENT_REQUEST))
+			.isInstanceOfSatisfying(HttpClientErrorException.class, ex -> {
+				assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+				assertThat(ex.getResponseBodyAsString()).isEqualTo(problem);
+			});
+	}
+
+	@Test
+	void findFileByIdReadsTheStorageFields() {
+		server.expect(requestTo("http://regulatory-api.test/api/v1/files/" + ID))
+			.andExpect(method(HttpMethod.GET))
+			.andRespond(withSuccess(STORED_FILE_JSON, MediaType.APPLICATION_JSON));
+
+		assertThat(regulatoryApiClient.findFileById(ID)).isEqualTo(STORED_FILE);
+	}
+
+	@Test
+	void findFileByIdReadsAnUnknownIngestionStatusAsUnknown() {
+		server.expect(requestTo("http://regulatory-api.test/api/v1/files/" + ID))
+			.andExpect(method(HttpMethod.GET))
+			.andRespond(withSuccess(STORED_FILE_JSON.replace("\"STORED\"", "\"EXTRACTING\""),
+					MediaType.APPLICATION_JSON));
+
+		assertThat(regulatoryApiClient.findFileById(ID).ingestionStatus()).isEqualTo(IngestionStatus.UNKNOWN);
 	}
 
 	@Test

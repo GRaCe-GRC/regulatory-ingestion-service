@@ -1,7 +1,13 @@
 package io.github.gracegrc.regulatoryingestionservice.domain.controller;
 
+import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.EmptyFileException;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileHasNoContentException;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileHasOtherContentException;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileTooLargeException;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.NotAPdfException;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -15,11 +21,52 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import software.amazon.awssdk.core.exception.SdkException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+	private final DataSize maxFileSize;
+
+	public ApiExceptionHandler(@Value("${ingestion.max-file-size}") DataSize maxFileSize) {
+		this.maxFileSize = maxFileSize;
+	}
+
+	@ExceptionHandler(EmptyFileException.class)
+	public ProblemDetail handleEmptyFile(EmptyFileException ex) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid request content.");
+		problem.setProperty("errors", Map.of("file", ex.getMessage()));
+		return problem;
+	}
+
+	@ExceptionHandler(FileHasNoContentException.class)
+	public ProblemDetail handleFileHasNoContent(FileHasNoContentException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+	}
+
+	@ExceptionHandler(FileHasOtherContentException.class)
+	public ProblemDetail handleFileHasOtherContent(FileHasOtherContentException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+	}
+
+	@ExceptionHandler(FileTooLargeException.class)
+	public ProblemDetail handleFileTooLarge(FileTooLargeException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, ex.getMessage());
+	}
+
+	@ExceptionHandler(NotAPdfException.class)
+	public ProblemDetail handleNotAPdf(NotAPdfException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ex.getMessage());
+	}
+
+	@ExceptionHandler(SdkException.class)
+	public ResponseEntity<Object> handleStorageFailure(SdkException ex) {
+		return badGateway("S3 failed: " + ex.getMessage());
+	}
 
 	@ExceptionHandler(RestClientResponseException.class)
 	public ResponseEntity<Object> handleRegulatoryApiResponse(RestClientResponseException ex) {
@@ -54,6 +101,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 			.collect(Collectors.toMap(FieldError::getField, error -> String.valueOf(error.getDefaultMessage()),
 					(first, second) -> first));
 		problem.setProperty("errors", errors);
+		return handleExceptionInternal(ex, problem, headers, status, request);
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(status,
+				new FileTooLargeException(maxFileSize).getMessage());
 		return handleExceptionInternal(ex, problem, headers, status, request);
 	}
 

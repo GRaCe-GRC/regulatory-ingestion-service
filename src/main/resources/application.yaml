@@ -1,9 +1,24 @@
 spring:
   application:
     name: regulatory-ingestion-service
+  servlet:
+    multipart:
+      max-file-size: ${ingestion.max-file-size}
+      max-request-size: ${ingestion.max-request-size}
 
 regulatory-api:
   base-url: ${REGULATORY_API_URL:http://localhost:8080}
+
+ingestion:
+  max-file-size: ${INGESTION_MAX_FILE_SIZE:50MB}
+  max-request-size: ${INGESTION_MAX_REQUEST_SIZE:51MB}
+
+aws:
+  region: ${AWS_REGION:us-east-1}
+  endpoint-url: ${AWS_ENDPOINT_URL:}
+
+regulatory-files:
+  bucket: ${REGULATORY_FILES_BUCKET:grace-grc-regulatory-files}
 
 management:
   endpoints:
