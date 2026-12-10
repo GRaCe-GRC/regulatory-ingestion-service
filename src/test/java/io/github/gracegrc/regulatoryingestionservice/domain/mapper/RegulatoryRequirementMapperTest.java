@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.ReviewStatus;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiReviewStatus;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -22,22 +24,44 @@ class RegulatoryRequirementMapperTest {
 	void toRegulatoryApiRequestCopiesEveryField() {
 		RegulatoryApiRequirementRequestDto request = RegulatoryRequirementMapper.toRegulatoryApiRequest(
 				new RegulatoryRequirementRequestDto(FILE_ID, PARENT_ID, "164.308(a)(4)(i)", "Heading", "Text",
-						"admin-console"));
+						ReviewStatus.PENDING, "admin-console"));
 
 		assertThat(request).isEqualTo(new RegulatoryApiRequirementRequestDto(FILE_ID, PARENT_ID, "164.308(a)(4)(i)",
-				"Heading", "Text", "admin-console"));
+				"Heading", "Text", RegulatoryApiReviewStatus.PENDING, "admin-console"));
+	}
+
+	@Test
+	void toRegulatoryApiRequestWithoutAStatusSendsNone() {
+		RegulatoryApiRequirementRequestDto request = RegulatoryRequirementMapper.toRegulatoryApiRequest(
+				new RegulatoryRequirementRequestDto(FILE_ID, null, "1", null, null, null, "admin-console"));
+
+		assertThat(request.status()).isNull();
 	}
 
 	@Test
 	void toResponseDtoCopiesEveryField() {
 		Instant createdAt = Instant.parse("2026-10-01T10:15:30Z");
+		Instant reviewedAt = Instant.parse("2026-10-02T09:00:00Z");
 
 		RegulatoryRequirementResponseDto response = RegulatoryRequirementMapper.toResponseDto(
 				new RegulatoryApiRequirementResponseDto(ID, FILE_ID, PARENT_ID, "164.308(a)(4)(i)", "Heading", "Text",
-						createdAt, "admin-console"));
+						RegulatoryApiReviewStatus.REJECTED, "expert", reviewedAt, "Too broad", createdAt,
+						"admin-console"));
 
 		assertThat(response).isEqualTo(new RegulatoryRequirementResponseDto(ID, FILE_ID, PARENT_ID, "164.308(a)(4)(i)",
-				"Heading", "Text", createdAt, "admin-console"));
+				"Heading", "Text", ReviewStatus.REJECTED, "expert", reviewedAt, "Too broad", createdAt,
+				"admin-console"));
+	}
+
+	@Test
+	void reviewStatusesMapByNameBothWays() {
+		for (ReviewStatus status : ReviewStatus.values()) {
+			assertThat(RegulatoryRequirementMapper.toRegulatoryApiReviewStatus(status).name()).isEqualTo(status.name());
+			assertThat(RegulatoryRequirementMapper
+				.toReviewStatus(RegulatoryApiReviewStatus.valueOf(status.name()))).isEqualTo(status);
+		}
+		assertThat(RegulatoryRequirementMapper.toRegulatoryApiReviewStatus(null)).isNull();
+		assertThat(RegulatoryRequirementMapper.toReviewStatus(null)).isNull();
 	}
 
 }

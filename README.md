@@ -151,12 +151,19 @@ docker compose exec localstack awslocal sqs receive-message \
 
 | Method and path | Body | Response |
 |---|---|---|
-| `POST /api/v1/requirements` | `fileId`, `parentRequirementId`, `provisionRef`, `heading`, `text`, `createdBy` | `201`, empty body, `Location` header with the new requirement's URL |
-| `GET /api/v1/requirements?fileId=&parentId=` | | `200` with the list of requirements; each filter is optional |
+| `POST /api/v1/requirements` | `fileId`, `parentRequirementId`, `provisionRef`, `heading`, `text`, `status`, `createdBy` | `201`, empty body, `Location` header with the new requirement's URL |
+| `GET /api/v1/requirements?fileId=&parentId=&status=` | | `200` with the list of requirements; each filter is optional and they combine |
 | `GET /api/v1/requirements/{id}` | | `200` with the requirement |
 | `DELETE /api/v1/requirements/{id}` | | `204`, empty body |
 
-`parentRequirementId` is optional and must be a requirement of the same file.
+`parentRequirementId` is optional and must be a requirement of the same file. `status` (`PENDING`,
+`APPROVED` or `REJECTED`) is optional on `POST`, and the Regulatory API defaults it to `APPROVED`.
+Every requirement is returned with its review `status`, `reviewedBy`, `reviewedAt` and
+`reviewComment` (`null` until the first review). Reviews happen in the Regulatory API
+(`PUT /api/v1/requirements/{id}/review`), not here. A review status this service does not know yet
+is returned as `UNKNOWN`. A `status` other than `PENDING`, `APPROVED` or `REJECTED` in the filter or
+on `POST`, `UNKNOWN` included, returns `400` with `errors.status` here, without calling the
+Regulatory API.
 
 ## Errors
 Requests are validated here (`400` with an `errors` field per property) and then sent to the
@@ -196,7 +203,7 @@ types (its models live in `service/model`). `domain/mapper` maps between `servic
 | `service/regulatory` | `RegulatoryApiService(Impl)` | The Regulatory API, through `boot/client/RegulatoryApiClient`, with its own DTOs (`service/model/dto`) |
 | `service/storage` | `S3RegulatoryFilesStorageService(Impl)` | S3, through `boot/client/S3RegulatoryFilesStorageClient` |
 | `service/messaging` | `SnsRegulationIngestedPublisherService(Impl)` | SNS, through `boot/client/SnsRegulationIngestedPublisherClient` |
-| `service/model/dto` | `RegulatoryApi*Dto`, `RegulatoryApiIngestionStatus` | The Regulatory API's request and response shapes |
+| `service/model/dto` | `RegulatoryApi*Dto`, `RegulatoryApiIngestionStatus`, `RegulatoryApiReviewStatus` | The Regulatory API's request and response shapes |
 | `service/model/event` | `RegulationIngestedEvent` | The event record, built by `domain/service` |
 | `service/model/exception` | `S3RegulatoryFilesStorageException`, `SnsRegulationIngestedPublishException` | AWS SDK failures, wrapped by the storage and publisher pieces |
 
@@ -208,7 +215,8 @@ The S3 and SNS clients are built in `boot/AwsConfig` (AWS SDK for Java v2). `Api
 turns `S3RegulatoryFilesStorageException` into `502` `S3 failed: <reason>`; `domain/service` turns
 `SnsRegulationIngestedPublishException` into `FileNotAnnouncedException` (it adds the file id), which
 becomes the `502` above. `domain/mapper/RegulatoryFileMapper` maps the Regulatory API's
-`RegulatoryApiIngestionStatus` to this service's `IngestionStatus`.
+`RegulatoryApiIngestionStatus` to this service's `IngestionStatus`, and `RegulatoryRequirementMapper`
+maps `RegulatoryApiReviewStatus` to `ReviewStatus` and back.
 
 ## Test and build
 ```bash

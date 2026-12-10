@@ -11,6 +11,7 @@ import io.github.gracegrc.regulatoryingestionservice.service.model.dto.Regulator
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiIngestionStatus;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiReviewStatus;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -100,8 +101,8 @@ public class RegulatoryApiServiceImpl implements RegulatoryApiService {
 	}
 
 	@Override
-	public List<RegulatoryApiRequirementResponseDto> findAllRequirements(UUID fileId, UUID parentId) {
-		return regulatoryApiClient.findAllRequirements(fileId, parentId);
+	public List<RegulatoryApiRequirementResponseDto> findAllRequirements(UUID fileId, UUID parentId, RegulatoryApiReviewStatus status) {
+		return regulatoryApiClient.findAllRequirements(fileId, parentId, status);
 	}
 
 	@Override

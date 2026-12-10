@@ -8,6 +8,8 @@ import static org.mockito.BDDMockito.willThrow;
 
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.ReviewStatus;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.UnknownReviewStatusException;
 import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryAuthorityService;
 import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileContentService;
 import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileService;
@@ -41,7 +43,8 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 			+ "\",\"provisionRef\":\"164.308(a)(4)(i)\",\"createdBy\":\"admin-console\"}";
 
 	private static final RegulatoryRequirementResponseDto REQUIREMENT = new RegulatoryRequirementResponseDto(ID,
-			FILE_ID, PARENT_ID, "164.308(a)(4)(i)", null, null, Instant.parse("2026-10-01T10:15:30Z"),
+			FILE_ID, PARENT_ID, "164.308(a)(4)(i)", null, null, ReviewStatus.REJECTED, "expert",
+			Instant.parse("2026-10-02T09:00:00Z"), "Too broad", Instant.parse("2026-10-01T10:15:30Z"),
 			"admin-console");
 
 	@Autowired
@@ -72,7 +75,7 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 	@Test
 	void postCreatesTheRequirementAndReturnsAnEmptyBody() {
 		given(regulatoryRequirementService.create(new RegulatoryRequirementRequestDto(FILE_ID, PARENT_ID,
-				"164.308(a)(4)(i)", null, null, "admin-console")))
+				"164.308(a)(4)(i)", null, null, null, "admin-console")))
 			.willReturn(ID);
 
 		assertThat(mvc.post().uri("/api/v1/requirements").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
@@ -80,6 +83,44 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 			.hasHeader("Location", "http://localhost/api/v1/requirements/" + ID)
 			.body()
 			.isEmpty();
+	}
+
+	@Test
+	void postWithAStatusPassesIt() {
+		given(regulatoryRequirementService.create(new RegulatoryRequirementRequestDto(FILE_ID, PARENT_ID,
+				"164.308(a)(4)(i)", null, null, ReviewStatus.PENDING, "admin-console")))
+			.willReturn(ID);
+
+		assertThat(mvc.post()
+			.uri("/api/v1/requirements")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(CREATE_BODY.replace("\"createdBy\"", "\"status\":\"PENDING\",\"createdBy\"")))
+			.hasStatus(HttpStatus.CREATED);
+	}
+
+	@Test
+	void postWithAnInvalidStatusReturnsBadRequestWithTheStatusError() {
+		assertThat(mvc.post()
+			.uri("/api/v1/requirements")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(CREATE_BODY.replace("\"createdBy\"", "\"status\":\"MAYBE\",\"createdBy\"")))
+			.hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"status\":\"must be one of PENDING, APPROVED, REJECTED\"}}");
+		then(regulatoryRequirementService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void postWithTheUnknownStatusReturnsBadRequestWithTheStatusError() {
+		given(regulatoryRequirementService.create(any())).willThrow(new UnknownReviewStatusException("status"));
+
+		assertThat(mvc.post()
+			.uri("/api/v1/requirements")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(CREATE_BODY.replace("\"createdBy\"", "\"status\":\"UNKNOWN\",\"createdBy\"")))
+			.hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"status\":\"must be one of PENDING, APPROVED, REJECTED\"}}");
 	}
 
 	@Test
@@ -134,7 +175,7 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 
 	@Test
 	void getReturnsTheList() {
-		given(regulatoryRequirementService.findAll(null, null)).willReturn(List.of(REQUIREMENT));
+		given(regulatoryRequirementService.findAll(null, null, null)).willReturn(List.of(REQUIREMENT));
 
 		assertThat(mvc.get().uri("/api/v1/requirements")).hasStatusOk()
 			.bodyJson()
@@ -143,7 +184,7 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 
 	@Test
 	void getWithAFileIdAndAParentIdPassesBothFilters() {
-		given(regulatoryRequirementService.findAll(FILE_ID, PARENT_ID)).willReturn(List.of(REQUIREMENT));
+		given(regulatoryRequirementService.findAll(FILE_ID, PARENT_ID, null)).willReturn(List.of(REQUIREMENT));
 
 		assertThat(mvc.get()
 			.uri("/api/v1/requirements")
@@ -151,6 +192,34 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 			.param("parentId", PARENT_ID.toString())).hasStatusOk()
 			.bodyJson()
 			.isLenientlyEqualTo("[{\"id\":\"" + ID + "\",\"parentRequirementId\":\"" + PARENT_ID + "\"}]");
+	}
+
+	@Test
+	void getWithAStatusPassesItWithTheOtherFilters() {
+		given(regulatoryRequirementService.findAll(FILE_ID, null, ReviewStatus.REJECTED)).willReturn(List.of(REQUIREMENT));
+
+		assertThat(mvc.get().uri("/api/v1/requirements").param("fileId", FILE_ID.toString()).param("status", "REJECTED"))
+			.hasStatusOk()
+			.bodyJson()
+			.isLenientlyEqualTo("[{\"id\":\"" + ID + "\",\"status\":\"REJECTED\"}]");
+	}
+
+	@Test
+	void getWithAnInvalidStatusReturnsBadRequestWithTheStatusError() {
+		assertThat(mvc.get().uri("/api/v1/requirements").param("status", "MAYBE")).hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"status\":\"must be one of PENDING, APPROVED, REJECTED\"}}");
+		then(regulatoryRequirementService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void getWithTheUnknownStatusReturnsBadRequestWithTheStatusError() {
+		given(regulatoryRequirementService.findAll(null, null, ReviewStatus.UNKNOWN))
+			.willThrow(new UnknownReviewStatusException("status"));
+
+		assertThat(mvc.get().uri("/api/v1/requirements").param("status", "UNKNOWN")).hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"status\":\"must be one of PENDING, APPROVED, REJECTED\"}}");
 	}
 
 	@Test
@@ -167,7 +236,9 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 		assertThat(mvc.get().uri("/api/v1/requirements/{id}", ID)).hasStatusOk()
 			.bodyJson()
 			.isLenientlyEqualTo("{\"id\":\"" + ID + "\",\"fileId\":\"" + FILE_ID
-					+ "\",\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"admin-console\"}");
+					+ "\",\"status\":\"REJECTED\",\"reviewedBy\":\"expert\",\"reviewedAt\":\"2026-10-02T09:00:00Z\","
+					+ "\"reviewComment\":\"Too broad\",\"createdAt\":\"2026-10-01T10:15:30Z\","
+					+ "\"createdBy\":\"admin-console\"}");
 	}
 
 	@Test

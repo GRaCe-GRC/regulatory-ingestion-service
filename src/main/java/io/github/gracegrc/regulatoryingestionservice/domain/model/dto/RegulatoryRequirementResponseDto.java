@@ -10,6 +10,10 @@ public record RegulatoryRequirementResponseDto(
 		String provisionRef,
 		String heading,
 		String text,
+		ReviewStatus status,
+		String reviewedBy,
+		Instant reviewedAt,
+		String reviewComment,
 		Instant createdAt,
 		String createdBy) {
 }

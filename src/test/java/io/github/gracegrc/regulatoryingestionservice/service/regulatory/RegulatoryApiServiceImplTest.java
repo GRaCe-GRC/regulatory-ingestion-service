@@ -15,6 +15,7 @@ import io.github.gracegrc.regulatoryingestionservice.service.model.dto.Regulator
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiIngestionStatus;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiReviewStatus;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -53,7 +54,8 @@ class RegulatoryApiServiceImplTest {
 	private static final UUID PARENT_ID = UUID.fromString("a9b8c7d6-e5f4-4a3b-9c2d-1e0f9a8b7c60");
 
 	private static final RegulatoryApiRequirementResponseDto API_REQUIREMENT = new RegulatoryApiRequirementResponseDto(
-			REQUIREMENT_ID, FILE_ID, PARENT_ID, "164.308(a)(4)(i)", null, "Text", CREATED_AT, "admin-console");
+			REQUIREMENT_ID, FILE_ID, PARENT_ID, "164.308(a)(4)(i)", null, "Text", RegulatoryApiReviewStatus.APPROVED,
+			null, null, null, CREATED_AT, "admin-console");
 
 	@Mock
 	private RegulatoryApiClient regulatoryApiClient;
@@ -170,17 +172,19 @@ class RegulatoryApiServiceImplTest {
 	@Test
 	void createRequirementDelegatesToTheClient() {
 		RegulatoryApiRequirementRequestDto request = new RegulatoryApiRequirementRequestDto(FILE_ID, PARENT_ID,
-				"164.308(a)(4)(i)", null, "Text", "admin-console");
+				"164.308(a)(4)(i)", null, "Text", RegulatoryApiReviewStatus.PENDING, "admin-console");
 		given(regulatoryApiClient.createRequirement(request)).willReturn(REQUIREMENT_ID);
 
 		assertThat(regulatoryApiService.createRequirement(request)).isEqualTo(REQUIREMENT_ID);
 	}
 
 	@Test
-	void findAllRequirementsPassesBothFiltersAndReturnsTheClientList() {
-		given(regulatoryApiClient.findAllRequirements(FILE_ID, PARENT_ID)).willReturn(List.of(API_REQUIREMENT));
+	void findAllRequirementsPassesEveryFilterAndReturnsTheClientList() {
+		given(regulatoryApiClient.findAllRequirements(FILE_ID, PARENT_ID, RegulatoryApiReviewStatus.APPROVED))
+			.willReturn(List.of(API_REQUIREMENT));
 
-		assertThat(regulatoryApiService.findAllRequirements(FILE_ID, PARENT_ID)).containsExactly(API_REQUIREMENT);
+		assertThat(regulatoryApiService.findAllRequirements(FILE_ID, PARENT_ID, RegulatoryApiReviewStatus.APPROVED))
+			.containsExactly(API_REQUIREMENT);
 	}
 
 	@Test

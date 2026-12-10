@@ -10,6 +10,7 @@ import io.github.gracegrc.regulatoryingestionservice.service.model.dto.Regulator
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiIngestionStatus;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiReviewStatus;
 import java.util.List;
 import java.util.UUID;
 
@@ -45,7 +46,7 @@ public interface RegulatoryApiService {
 
 	UUID createRequirement(RegulatoryApiRequirementRequestDto request);
 
-	List<RegulatoryApiRequirementResponseDto> findAllRequirements(UUID fileId, UUID parentId);
+	List<RegulatoryApiRequirementResponseDto> findAllRequirements(UUID fileId, UUID parentId, RegulatoryApiReviewStatus status);
 
 	RegulatoryApiRequirementResponseDto findRequirementById(UUID id);
 
