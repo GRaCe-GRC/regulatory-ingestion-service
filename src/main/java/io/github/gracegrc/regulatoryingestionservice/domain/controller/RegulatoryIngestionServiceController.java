@@ -10,6 +10,7 @@ import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.Regulatory
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFrameworkResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.ReviewStatus;
 import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryAuthorityService;
 import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileContentService;
 import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileService;
@@ -153,8 +154,8 @@ public class RegulatoryIngestionServiceController {
 
 	@GetMapping("/requirements")
 	public List<RegulatoryRequirementResponseDto> findAllRequirements(@RequestParam(required = false) UUID fileId,
-			@RequestParam(required = false) UUID parentId) {
-		return regulatoryRequirementService.findAll(fileId, parentId);
+			@RequestParam(required = false) UUID parentId, @RequestParam(required = false) ReviewStatus status) {
+		return regulatoryRequirementService.findAll(fileId, parentId, status);
 	}
 
 	@GetMapping("/requirements/{id}")

@@ -10,6 +10,7 @@ import io.github.gracegrc.regulatoryingestionservice.service.model.dto.Regulator
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFrameworkResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiReviewStatus;
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
@@ -128,11 +129,13 @@ public class RegulatoryApiClient {
 		return create(REQUIREMENTS_PATH, request, "requirement");
 	}
 
-	public List<RegulatoryApiRequirementResponseDto> findAllRequirements(UUID fileId, UUID parentId) {
+	public List<RegulatoryApiRequirementResponseDto> findAllRequirements(UUID fileId, UUID parentId,
+			RegulatoryApiReviewStatus status) {
 		return regulatoryApiRestClient.get()
 			.uri(builder -> builder.path(REQUIREMENTS_PATH)
 				.queryParamIfPresent("fileId", Optional.ofNullable(fileId))
 				.queryParamIfPresent("parentId", Optional.ofNullable(parentId))
+				.queryParamIfPresent("status", Optional.ofNullable(status))
 				.build())
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {

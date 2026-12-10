@@ -11,5 +11,6 @@ public record RegulatoryRequirementRequestDto(
 		@NotBlank @Size(max = 255) String provisionRef,
 		@Size(max = 255) String heading,
 		String text,
+		ReviewStatus status,
 		@NotBlank @Size(max = 255) String createdBy) {
 }

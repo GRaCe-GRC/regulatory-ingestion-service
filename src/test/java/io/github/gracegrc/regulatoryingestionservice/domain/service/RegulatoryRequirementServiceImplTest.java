@@ -1,13 +1,17 @@
 package io.github.gracegrc.regulatoryingestionservice.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.ReviewStatus;
+import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.UnknownReviewStatusException;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiReviewStatus;
 import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
 import java.time.Instant;
 import java.util.List;
@@ -31,11 +35,11 @@ class RegulatoryRequirementServiceImplTest {
 
 	private static final RegulatoryApiRequirementResponseDto API_REQUIREMENT = new RegulatoryApiRequirementResponseDto(
 			ID, FILE_ID, PARENT_ID, "164.308(a)(4)(i)", "Isolating health care clearinghouse functions", "Text",
-			CREATED_AT, "admin-console");
+			RegulatoryApiReviewStatus.PENDING, null, null, null, CREATED_AT, "admin-console");
 
 	private static final RegulatoryRequirementResponseDto REQUIREMENT = new RegulatoryRequirementResponseDto(ID,
-			FILE_ID, PARENT_ID, "164.308(a)(4)(i)", "Isolating health care clearinghouse functions", "Text", CREATED_AT,
-			"admin-console");
+			FILE_ID, PARENT_ID, "164.308(a)(4)(i)", "Isolating health care clearinghouse functions", "Text",
+			ReviewStatus.PENDING, null, null, null, CREATED_AT, "admin-console");
 
 	@Mock
 	private RegulatoryApiService regulatoryApiService;
@@ -46,19 +50,22 @@ class RegulatoryRequirementServiceImplTest {
 	@Test
 	void createSendsTheMappedRequestWithTheCreatorAndReturnsTheId() {
 		given(regulatoryApiService.createRequirement(new RegulatoryApiRequirementRequestDto(FILE_ID, PARENT_ID,
-				"164.308(a)(4)(i)", "Isolating health care clearinghouse functions", "Text", "admin-console")))
+				"164.308(a)(4)(i)", "Isolating health care clearinghouse functions", "Text",
+				RegulatoryApiReviewStatus.PENDING, "admin-console")))
 			.willReturn(ID);
 
 		assertThat(regulatoryRequirementService.create(new RegulatoryRequirementRequestDto(FILE_ID, PARENT_ID,
-				"164.308(a)(4)(i)", "Isolating health care clearinghouse functions", "Text", "admin-console")))
+				"164.308(a)(4)(i)", "Isolating health care clearinghouse functions", "Text", ReviewStatus.PENDING,
+				"admin-console")))
 			.isEqualTo(ID);
 	}
 
 	@Test
-	void findAllPassesBothFiltersAndMapsTheList() {
-		given(regulatoryApiService.findAllRequirements(FILE_ID, PARENT_ID)).willReturn(List.of(API_REQUIREMENT));
+	void findAllPassesEveryFilterAndMapsTheList() {
+		given(regulatoryApiService.findAllRequirements(FILE_ID, PARENT_ID, RegulatoryApiReviewStatus.PENDING))
+			.willReturn(List.of(API_REQUIREMENT));
 
-		assertThat(regulatoryRequirementService.findAll(FILE_ID, PARENT_ID)).containsExactly(REQUIREMENT);
+		assertThat(regulatoryRequirementService.findAll(FILE_ID, PARENT_ID, ReviewStatus.PENDING)).containsExactly(REQUIREMENT);
 	}
 
 	@Test
@@ -66,6 +73,22 @@ class RegulatoryRequirementServiceImplTest {
 		given(regulatoryApiService.findRequirementById(ID)).willReturn(API_REQUIREMENT);
 
 		assertThat(regulatoryRequirementService.findById(ID)).isEqualTo(REQUIREMENT);
+	}
+
+	@Test
+	void createWithAnUnknownStatusThrowsWithoutCallingTheRegulatoryApi() {
+		assertThatThrownBy(() -> regulatoryRequirementService.create(
+				new RegulatoryRequirementRequestDto(FILE_ID, null, "1", null, null, ReviewStatus.UNKNOWN, "admin-console")))
+			.isInstanceOfSatisfying(UnknownReviewStatusException.class,
+					ex -> assertThat(ex.getField()).isEqualTo("status"));
+		then(regulatoryApiService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void findAllWithAnUnknownStatusThrowsWithoutCallingTheRegulatoryApi() {
+		assertThatThrownBy(() -> regulatoryRequirementService.findAll(FILE_ID, null, ReviewStatus.UNKNOWN))
+			.isInstanceOf(UnknownReviewStatusException.class);
+		then(regulatoryApiService).shouldHaveNoInteractions();
 	}
 
 	@Test

@@ -8,5 +8,6 @@ public record RegulatoryApiRequirementRequestDto(
 		String provisionRef,
 		String heading,
 		String text,
+		RegulatoryApiReviewStatus status,
 		String createdBy) {
 }

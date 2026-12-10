@@ -12,6 +12,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import io.github.gracegrc.regulatoryingestionservice.boot.RegulatoryApiConfig;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiReviewStatus;
 import java.net.URI;
 import java.time.Instant;
 import java.util.UUID;
@@ -42,14 +43,17 @@ class RegulatoryApiClientRequirementsTest {
 	private static final String REQUIREMENT_JSON = "{\"id\":\"" + ID + "\",\"fileId\":\"" + FILE_ID
 			+ "\",\"parentRequirementId\":\"" + PARENT_ID + "\",\"provisionRef\":\"164.308(a)(4)(i)\","
 			+ "\"heading\":null,\"text\":\"Implement policies and procedures.\","
-			+ "\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"admin-console\"}";
+			+ "\"status\":\"REJECTED\",\"reviewedBy\":\"expert\",\"reviewedAt\":\"2026-10-02T09:00:00Z\","
+			+ "\"reviewComment\":\"Too broad\",\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"admin-console\"}";
 
 	private static final RegulatoryApiRequirementResponseDto REQUIREMENT = new RegulatoryApiRequirementResponseDto(ID,
 			FILE_ID, PARENT_ID, "164.308(a)(4)(i)", null, "Implement policies and procedures.",
+			RegulatoryApiReviewStatus.REJECTED, "expert", Instant.parse("2026-10-02T09:00:00Z"), "Too broad",
 			Instant.parse("2026-10-01T10:15:30Z"), "admin-console");
 
 	private static final RegulatoryApiRequirementRequestDto REQUEST = new RegulatoryApiRequirementRequestDto(FILE_ID,
-			PARENT_ID, "164.308(a)(4)(i)", null, "Implement policies and procedures.", "admin-console");
+			PARENT_ID, "164.308(a)(4)(i)", null, "Implement policies and procedures.", RegulatoryApiReviewStatus.PENDING,
+			"admin-console");
 
 	@Autowired
 	private RegulatoryApiClient regulatoryApiClient;
@@ -68,7 +72,8 @@ class RegulatoryApiClientRequirementsTest {
 			.andExpect(method(HttpMethod.POST))
 			.andExpect(content().json("{\"fileId\":\"" + FILE_ID + "\",\"parentRequirementId\":\"" + PARENT_ID
 					+ "\",\"provisionRef\":\"164.308(a)(4)(i)\",\"heading\":null,"
-					+ "\"text\":\"Implement policies and procedures.\",\"createdBy\":\"admin-console\"}"))
+					+ "\"text\":\"Implement policies and procedures.\",\"status\":\"PENDING\","
+					+ "\"createdBy\":\"admin-console\"}"))
 			.andRespond(withStatus(HttpStatus.CREATED)
 				.location(URI.create("http://regulatory-api.test/api/v1/requirements/" + ID)));
 
@@ -91,7 +96,7 @@ class RegulatoryApiClientRequirementsTest {
 			.andExpect(method(HttpMethod.GET))
 			.andRespond(withSuccess("[" + REQUIREMENT_JSON + "]", MediaType.APPLICATION_JSON));
 
-		assertThat(regulatoryApiClient.findAllRequirements(null, null)).containsExactly(REQUIREMENT);
+		assertThat(regulatoryApiClient.findAllRequirements(null, null, null)).containsExactly(REQUIREMENT);
 	}
 
 	@Test
@@ -99,7 +104,7 @@ class RegulatoryApiClientRequirementsTest {
 		server.expect(requestTo("http://regulatory-api.test/api/v1/requirements?fileId=" + FILE_ID))
 			.andRespond(withSuccess("[" + REQUIREMENT_JSON + "]", MediaType.APPLICATION_JSON));
 
-		assertThat(regulatoryApiClient.findAllRequirements(FILE_ID, null)).containsExactly(REQUIREMENT);
+		assertThat(regulatoryApiClient.findAllRequirements(FILE_ID, null, null)).containsExactly(REQUIREMENT);
 	}
 
 	@Test
@@ -107,7 +112,7 @@ class RegulatoryApiClientRequirementsTest {
 		server.expect(requestTo("http://regulatory-api.test/api/v1/requirements?parentId=" + PARENT_ID))
 			.andRespond(withSuccess("[" + REQUIREMENT_JSON + "]", MediaType.APPLICATION_JSON));
 
-		assertThat(regulatoryApiClient.findAllRequirements(null, PARENT_ID)).containsExactly(REQUIREMENT);
+		assertThat(regulatoryApiClient.findAllRequirements(null, PARENT_ID, null)).containsExactly(REQUIREMENT);
 	}
 
 	@Test
@@ -116,7 +121,25 @@ class RegulatoryApiClientRequirementsTest {
 				"http://regulatory-api.test/api/v1/requirements?fileId=" + FILE_ID + "&parentId=" + PARENT_ID))
 			.andRespond(withSuccess("[" + REQUIREMENT_JSON + "]", MediaType.APPLICATION_JSON));
 
-		assertThat(regulatoryApiClient.findAllRequirements(FILE_ID, PARENT_ID)).containsExactly(REQUIREMENT);
+		assertThat(regulatoryApiClient.findAllRequirements(FILE_ID, PARENT_ID, null)).containsExactly(REQUIREMENT);
+	}
+
+	@Test
+	void findAllRequirementsWithAStatusSendsItWithTheOtherFilters() {
+		server.expect(requestTo("http://regulatory-api.test/api/v1/requirements?fileId=" + FILE_ID + "&parentId="
+				+ PARENT_ID + "&status=REJECTED"))
+			.andRespond(withSuccess("[" + REQUIREMENT_JSON + "]", MediaType.APPLICATION_JSON));
+
+		assertThat(regulatoryApiClient.findAllRequirements(FILE_ID, PARENT_ID, RegulatoryApiReviewStatus.REJECTED))
+			.containsExactly(REQUIREMENT);
+	}
+
+	@Test
+	void findRequirementByIdReadsAStatusThisServiceDoesNotKnowAsUnknown() {
+		server.expect(requestTo("http://regulatory-api.test/api/v1/requirements/" + ID))
+			.andRespond(withSuccess(REQUIREMENT_JSON.replace("REJECTED", "ARCHIVED"), MediaType.APPLICATION_JSON));
+
+		assertThat(regulatoryApiClient.findRequirementById(ID).status()).isEqualTo(RegulatoryApiReviewStatus.UNKNOWN);
 	}
 
 	@Test
