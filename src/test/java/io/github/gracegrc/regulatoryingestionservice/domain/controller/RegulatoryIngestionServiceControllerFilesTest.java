@@ -9,8 +9,11 @@ import static org.mockito.BDDMockito.willThrow;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.IngestionStatus;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileResponseDto;
-import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryAuthorityService;
 import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileContentService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFrameworkService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryRequirementService;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -45,10 +48,19 @@ class RegulatoryIngestionServiceControllerFilesTest {
 	private MockMvcTester mvc;
 
 	@MockitoBean
-	private RegulatoryApiService regulatoryApiService;
+	private RegulatoryAuthorityService regulatoryAuthorityService;
+
+	@MockitoBean
+	private RegulatoryFrameworkService regulatoryFrameworkService;
+
+	@MockitoBean
+	private RegulatoryFileService regulatoryFileService;
 
 	@MockitoBean
 	private RegulatoryFileContentService regulatoryFileContentService;
+
+	@MockitoBean
+	private RegulatoryRequirementService regulatoryRequirementService;
 
 	private static HttpClientErrorException clientError(HttpStatus status, String problem) {
 		HttpHeaders headers = new HttpHeaders();
@@ -59,7 +71,7 @@ class RegulatoryIngestionServiceControllerFilesTest {
 
 	@Test
 	void postCreatesTheFileAndReturnsAnEmptyBody() {
-		given(regulatoryApiService.createFile(new RegulatoryFileRequestDto(FRAMEWORK_ID, "CRR consolidated text", null,
+		given(regulatoryFileService.create(new RegulatoryFileRequestDto(FRAMEWORK_ID, "CRR consolidated text", null,
 				null, LocalDate.parse("2024-07-09"), "admin-console")))
 			.willReturn(ID);
 
@@ -81,14 +93,14 @@ class RegulatoryIngestionServiceControllerFilesTest {
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"frameworkId\":\"must not be null\","
 					+ "\"title\":\"must not be blank\",\"versionLabel\":\"size must be between 0 and 255\","
 					+ "\"createdBy\":\"must not be blank\"}}");
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryFileService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void postWithAnUnknownFrameworkReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Framework " + FRAMEWORK_ID
 				+ " not found\"}";
-		given(regulatoryApiService.createFile(any())).willThrow(clientError(HttpStatus.NOT_FOUND, problem));
+		given(regulatoryFileService.create(any())).willThrow(clientError(HttpStatus.NOT_FOUND, problem));
 
 		assertThat(mvc.post().uri("/api/v1/files").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
 			.hasStatus(HttpStatus.NOT_FOUND)
@@ -99,7 +111,7 @@ class RegulatoryIngestionServiceControllerFilesTest {
 
 	@Test
 	void getReturnsTheList() {
-		given(regulatoryApiService.findAllFiles(null)).willReturn(List.of(FILE));
+		given(regulatoryFileService.findAll(null)).willReturn(List.of(FILE));
 
 		assertThat(mvc.get().uri("/api/v1/files")).hasStatusOk()
 			.bodyJson()
@@ -108,7 +120,7 @@ class RegulatoryIngestionServiceControllerFilesTest {
 
 	@Test
 	void getWithAFrameworkIdPassesTheFilter() {
-		given(regulatoryApiService.findAllFiles(FRAMEWORK_ID)).willReturn(List.of(FILE));
+		given(regulatoryFileService.findAll(FRAMEWORK_ID)).willReturn(List.of(FILE));
 
 		assertThat(mvc.get().uri("/api/v1/files").param("frameworkId", FRAMEWORK_ID.toString())).hasStatusOk()
 			.bodyJson()
@@ -117,7 +129,7 @@ class RegulatoryIngestionServiceControllerFilesTest {
 
 	@Test
 	void getByIdReturnsTheFile() {
-		given(regulatoryApiService.findFileById(ID)).willReturn(FILE);
+		given(regulatoryFileService.findById(ID)).willReturn(FILE);
 
 		assertThat(mvc.get().uri("/api/v1/files/{id}", ID)).hasStatusOk()
 			.bodyJson()
@@ -128,7 +140,7 @@ class RegulatoryIngestionServiceControllerFilesTest {
 
 	@Test
 	void getByIdWhenTheRegulatoryApiFailsReturnsBadGateway() {
-		given(regulatoryApiService.findFileById(ID))
+		given(regulatoryFileService.findById(ID))
 			.willThrow(HttpServerErrorException.create(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable",
 					HttpHeaders.EMPTY, new byte[0], StandardCharsets.UTF_8));
 

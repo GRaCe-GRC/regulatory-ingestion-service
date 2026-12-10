@@ -180,19 +180,29 @@ Uploads add these problem details:
 | `502` | S3 fails or cannot be reached | `S3 failed: <reason>` |
 | `502` | SNS fails or cannot be reached after the file was stored | `File {id} was stored but not announced. Upload the same file again to retry.` |
 
-### Layout of the file content flow
-`domain/service` holds the coordination and business rules; the top-level `service/` package holds
-one isolated piece per external system, which uses only its own client in `boot/client`, never
-another `service/` piece, and never `domain` types (its models live in `service/model`).
+## Package layout
+`domain/service` holds all coordination and business rules, and every endpoint goes through it, even
+a pure pass-through. The top-level `service/` package holds one isolated piece per external system:
+it uses only its own client in `boot/client`, never another `service/` piece, and never `domain`
+types (its models live in `service/model`). `domain/mapper` maps between `service/model` and
+`domain/model`, called from `domain/service`.
 
 | Package | Class | Role |
 |---|---|---|
-| `domain/service` | `RegulatoryFileContentService(Impl)` | PDF checks, same or other content, S3 put → metadata → publish → `INGESTED`, the retry and the cleanup rules |
-| `service/regulatory` | `RegulatoryApiService(Impl)` | The Regulatory API, through `boot/client/RegulatoryApiClient` |
+| `domain/controller` | `RegulatoryIngestionServiceController`, `ApiExceptionHandler` | HTTP endpoints, calling `domain/service` only; problem details |
+| `domain/service` | `RegulatoryAuthorityService(Impl)`, `RegulatoryFrameworkService(Impl)`, `RegulatoryFileService(Impl)`, `RegulatoryRequirementService(Impl)` | Create, list, read and delete through the Regulatory API, mapping its DTOs with `domain/mapper` |
+| `domain/service` | `RegulatoryFileContentService(Impl)` | PDF checks, same or other content, S3 put → metadata → publish → `INGESTED`, the retry, deleting a file and the cleanup rules |
+| `domain/mapper` | `Regulatory<Entity>Mapper` | This service's DTOs ↔ the Regulatory API's DTOs |
+| `service/regulatory` | `RegulatoryApiService(Impl)` | The Regulatory API, through `boot/client/RegulatoryApiClient`, with its own DTOs (`service/model/dto`) |
 | `service/storage` | `S3RegulatoryFilesStorageService(Impl)` | S3, through `boot/client/S3RegulatoryFilesStorageClient` |
 | `service/messaging` | `SnsRegulationIngestedPublisherService(Impl)` | SNS, through `boot/client/SnsRegulationIngestedPublisherClient` |
+| `service/model/dto` | `RegulatoryApi*Dto`, `RegulatoryApiIngestionStatus` | The Regulatory API's request and response shapes |
 | `service/model/event` | `RegulationIngestedEvent` | The event record, built by `domain/service` |
 | `service/model/exception` | `S3RegulatoryFilesStorageException`, `SnsRegulationIngestedPublishException` | AWS SDK failures, wrapped by the storage and publisher pieces |
+
+`LayeringArchitectureTest` (ArchUnit) fails the build when a class under `service/` depends on
+`domain`, when one `service/` area depends on another (`service/model` is shared), or when a
+`@RestController` depends on anything in the top-level `service/` package.
 
 The S3 and SNS clients are built in `boot/AwsConfig` (AWS SDK for Java v2). `ApiExceptionHandler`
 turns `S3RegulatoryFilesStorageException` into `502` `S3 failed: <reason>`; `domain/service` turns

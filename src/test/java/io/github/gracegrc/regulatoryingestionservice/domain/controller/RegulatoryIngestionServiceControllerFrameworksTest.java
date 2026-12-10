@@ -8,8 +8,11 @@ import static org.mockito.BDDMockito.willThrow;
 
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFrameworkRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFrameworkResponseDto;
-import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryAuthorityService;
 import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileContentService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFrameworkService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryRequirementService;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
@@ -43,10 +46,19 @@ class RegulatoryIngestionServiceControllerFrameworksTest {
 	private MockMvcTester mvc;
 
 	@MockitoBean
-	private RegulatoryApiService regulatoryApiService;
+	private RegulatoryAuthorityService regulatoryAuthorityService;
+
+	@MockitoBean
+	private RegulatoryFrameworkService regulatoryFrameworkService;
+
+	@MockitoBean
+	private RegulatoryFileService regulatoryFileService;
 
 	@MockitoBean
 	private RegulatoryFileContentService regulatoryFileContentService;
+
+	@MockitoBean
+	private RegulatoryRequirementService regulatoryRequirementService;
 
 	private static HttpClientErrorException clientError(HttpStatus status, String problem) {
 		HttpHeaders headers = new HttpHeaders();
@@ -57,7 +69,7 @@ class RegulatoryIngestionServiceControllerFrameworksTest {
 
 	@Test
 	void postCreatesTheFrameworkAndReturnsAnEmptyBody() {
-		given(regulatoryApiService.createFramework(new RegulatoryFrameworkRequestDto(AUTHORITY_ID,
+		given(regulatoryFrameworkService.create(new RegulatoryFrameworkRequestDto(AUTHORITY_ID,
 				"Capital Requirements Regulation", "CRR", null, "admin-console")))
 			.willReturn(ID);
 
@@ -78,14 +90,14 @@ class RegulatoryIngestionServiceControllerFrameworksTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"authorityId\":\"must not be null\","
 					+ "\"name\":\"must not be blank\",\"citation\":\"size must be between 0 and 255\"}}");
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryFrameworkService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void postWithADuplicateNameReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"A framework named "
 				+ "'Capital Requirements Regulation' already exists for authority " + AUTHORITY_ID + "\"}";
-		given(regulatoryApiService.createFramework(any())).willThrow(clientError(HttpStatus.CONFLICT, problem));
+		given(regulatoryFrameworkService.create(any())).willThrow(clientError(HttpStatus.CONFLICT, problem));
 
 		assertThat(mvc.post().uri("/api/v1/frameworks").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
 			.hasStatus(HttpStatus.CONFLICT)
@@ -96,7 +108,7 @@ class RegulatoryIngestionServiceControllerFrameworksTest {
 
 	@Test
 	void getReturnsTheList() {
-		given(regulatoryApiService.findAllFrameworks(null)).willReturn(List.of(FRAMEWORK));
+		given(regulatoryFrameworkService.findAll(null)).willReturn(List.of(FRAMEWORK));
 
 		assertThat(mvc.get().uri("/api/v1/frameworks")).hasStatusOk()
 			.bodyJson()
@@ -105,7 +117,7 @@ class RegulatoryIngestionServiceControllerFrameworksTest {
 
 	@Test
 	void getWithAnAuthorityIdPassesTheFilter() {
-		given(regulatoryApiService.findAllFrameworks(AUTHORITY_ID)).willReturn(List.of(FRAMEWORK));
+		given(regulatoryFrameworkService.findAll(AUTHORITY_ID)).willReturn(List.of(FRAMEWORK));
 
 		assertThat(mvc.get().uri("/api/v1/frameworks").param("authorityId", AUTHORITY_ID.toString())).hasStatusOk()
 			.bodyJson()
@@ -116,12 +128,12 @@ class RegulatoryIngestionServiceControllerFrameworksTest {
 	void getWithAMalformedAuthorityIdReturnsBadRequest() {
 		assertThat(mvc.get().uri("/api/v1/frameworks").param("authorityId", "not-a-uuid"))
 			.hasStatus(HttpStatus.BAD_REQUEST);
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryFrameworkService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void getByIdReturnsTheFramework() {
-		given(regulatoryApiService.findFrameworkById(ID)).willReturn(FRAMEWORK);
+		given(regulatoryFrameworkService.findById(ID)).willReturn(FRAMEWORK);
 
 		assertThat(mvc.get().uri("/api/v1/frameworks/{id}", ID)).hasStatusOk()
 			.bodyJson()
@@ -131,7 +143,7 @@ class RegulatoryIngestionServiceControllerFrameworksTest {
 
 	@Test
 	void getByIdWhenTheRegulatoryApiIsUnreachableReturnsBadGateway() {
-		given(regulatoryApiService.findFrameworkById(ID)).willThrow(new ResourceAccessException("Connection refused"));
+		given(regulatoryFrameworkService.findById(ID)).willThrow(new ResourceAccessException("Connection refused"));
 
 		assertThat(mvc.get().uri("/api/v1/frameworks/{id}", ID)).hasStatus(HttpStatus.BAD_GATEWAY)
 			.bodyJson()
@@ -141,14 +153,14 @@ class RegulatoryIngestionServiceControllerFrameworksTest {
 	@Test
 	void deleteReturnsNoContent() {
 		assertThat(mvc.delete().uri("/api/v1/frameworks/{id}", ID)).hasStatus(HttpStatus.NO_CONTENT).body().isEmpty();
-		then(regulatoryApiService).should().deleteFramework(ID);
+		then(regulatoryFrameworkService).should().delete(ID);
 	}
 
 	@Test
 	void deleteOfAFrameworkWithFilesReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"Framework " + ID
 				+ " has files. Delete them first.\"}";
-		willThrow(clientError(HttpStatus.CONFLICT, problem)).given(regulatoryApiService).deleteFramework(ID);
+		willThrow(clientError(HttpStatus.CONFLICT, problem)).given(regulatoryFrameworkService).delete(ID);
 
 		assertThat(mvc.delete().uri("/api/v1/frameworks/{id}", ID)).hasStatus(HttpStatus.CONFLICT)
 			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)

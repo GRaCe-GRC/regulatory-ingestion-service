@@ -156,7 +156,7 @@ class RegulatoryFileContentServiceImplTest {
 	@Test
 	void storeContentOfAFileWithoutContentStoresRecordsAnnouncesAndMarksItIngested() throws IOException {
 		RegulatoryFileContentRequestDto request = upload("application/pdf", PDF);
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(AWAITING_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(AWAITING_FILE);
 		given(regulatoryApiService.storeFileContent(ID, CONTENT_REQUEST)).willReturn(STORED_FILE);
 
 		assertThat(regulatoryFileContentService.storeContent(ID, request)).isTrue();
@@ -174,13 +174,13 @@ class RegulatoryFileContentServiceImplTest {
 
 	@Test
 	void storeContentRecordedByAConcurrentUploadThatIsAlreadyIngestedDoesNotAnnounceAgain() {
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(AWAITING_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(AWAITING_FILE);
 		given(regulatoryApiService.storeFileContent(ID, CONTENT_REQUEST)).willReturn(INGESTED_FILE);
 
 		assertThat(regulatoryFileContentService.storeContent(ID, upload("application/pdf", PDF))).isTrue();
 
 		then(snsRegulationIngestedPublisherService).shouldHaveNoInteractions();
-		then(regulatoryApiService).should().findRegulatoryApiFile(ID);
+		then(regulatoryApiService).should().findFileById(ID);
 		then(regulatoryApiService).should().storeFileContent(ID, CONTENT_REQUEST);
 		then(regulatoryApiService).shouldHaveNoMoreInteractions();
 	}
@@ -189,7 +189,7 @@ class RegulatoryFileContentServiceImplTest {
 	void storeContentWhenThePublishFailsKeepsTheObjectAndTheStoredStatus() {
 		SnsRegulationIngestedPublishException failure = new SnsRegulationIngestedPublishException(
 				SdkClientException.create("SNS down"));
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(AWAITING_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(AWAITING_FILE);
 		given(regulatoryApiService.storeFileContent(ID, CONTENT_REQUEST)).willReturn(STORED_FILE);
 		given(snsRegulationIngestedPublisherService.publish(any())).willThrow(failure);
 
@@ -200,7 +200,7 @@ class RegulatoryFileContentServiceImplTest {
 		then(s3RegulatoryFilesStorageService).should()
 			.put(anyString(), anyString(), anyLong(), anyString(), any());
 		then(s3RegulatoryFilesStorageService).shouldHaveNoMoreInteractions();
-		then(regulatoryApiService).should().findRegulatoryApiFile(ID);
+		then(regulatoryApiService).should().findFileById(ID);
 		then(regulatoryApiService).should().storeFileContent(ID, CONTENT_REQUEST);
 		then(regulatoryApiService).shouldHaveNoMoreInteractions();
 	}
@@ -209,7 +209,7 @@ class RegulatoryFileContentServiceImplTest {
 	void storeContentWhenMarkingItIngestedFailsKeepsTheObjectAndTheFailure() {
 		HttpServerErrorException failure = HttpServerErrorException.create(HttpStatus.SERVICE_UNAVAILABLE,
 				"Service Unavailable", null, new byte[0], StandardCharsets.UTF_8);
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(AWAITING_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(AWAITING_FILE);
 		given(regulatoryApiService.storeFileContent(ID, CONTENT_REQUEST)).willReturn(STORED_FILE);
 		willThrow(failure).given(regulatoryApiService).updateFileIngestionStatus(ID, RegulatoryApiIngestionStatus.INGESTED);
 
@@ -223,7 +223,7 @@ class RegulatoryFileContentServiceImplTest {
 
 	@Test
 	void storeContentAcceptsAPdfContentTypeInUpperCaseWithParameters() {
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(AWAITING_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(AWAITING_FILE);
 		given(regulatoryApiService.storeFileContent(ID, CONTENT_REQUEST)).willReturn(STORED_FILE);
 
 		assertThat(regulatoryFileContentService.storeContent(ID, upload("Application/PDF; name=crr.pdf", PDF)))
@@ -233,7 +233,7 @@ class RegulatoryFileContentServiceImplTest {
 	@Test
 	void storeContentWithoutAFileNameUsesTheFileId() {
 		MultipartFile file = new MockMultipartFile("file", null, "application/pdf", PDF);
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(AWAITING_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(AWAITING_FILE);
 		given(regulatoryApiService.storeFileContent(eq(ID), any())).willReturn(STORED_FILE);
 
 		regulatoryFileContentService.storeContent(ID, new RegulatoryFileContentRequestDto(file, "admin-console"));
@@ -245,19 +245,19 @@ class RegulatoryFileContentServiceImplTest {
 
 	@Test
 	void storeContentWithTheChecksumOfAnIngestedFileChangesNothing() {
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(INGESTED_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(INGESTED_FILE);
 
 		assertThat(regulatoryFileContentService.storeContent(ID, upload("application/pdf", PDF))).isFalse();
 
 		then(s3RegulatoryFilesStorageService).shouldHaveNoInteractions();
 		then(snsRegulationIngestedPublisherService).shouldHaveNoInteractions();
-		then(regulatoryApiService).should().findRegulatoryApiFile(ID);
+		then(regulatoryApiService).should().findFileById(ID);
 		then(regulatoryApiService).shouldHaveNoMoreInteractions();
 	}
 
 	@Test
 	void storeContentWithTheChecksumOfAStoredFileAnnouncesItAgainAndMarksItIngested() {
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(STORED_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(STORED_FILE);
 
 		assertThat(regulatoryFileContentService.storeContent(ID, upload("application/pdf", PDF))).isFalse();
 
@@ -270,7 +270,7 @@ class RegulatoryFileContentServiceImplTest {
 
 	@Test
 	void everyAnnounceOfTheSameFileHasANewEventId() {
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(STORED_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(STORED_FILE);
 
 		regulatoryFileContentService.storeContent(ID, upload("application/pdf", PDF));
 		regulatoryFileContentService.storeContent(ID, upload("application/pdf", PDF));
@@ -282,7 +282,7 @@ class RegulatoryFileContentServiceImplTest {
 
 	@Test
 	void storeContentWithTheChecksumOfAFileInALaterStatusChangesNothing() {
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(withStatus(STORED_FILE, RegulatoryApiIngestionStatus.UNKNOWN));
+		given(regulatoryApiService.findFileById(ID)).willReturn(withStatus(STORED_FILE, RegulatoryApiIngestionStatus.UNKNOWN));
 
 		assertThat(regulatoryFileContentService.storeContent(ID, upload("application/pdf", PDF))).isFalse();
 
@@ -291,7 +291,7 @@ class RegulatoryFileContentServiceImplTest {
 
 	@Test
 	void storeContentWithAnotherChecksumThrowsOtherContentWithoutUploading() {
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(file("files/" + ID + "/" + OTHER_SHA256 + ".pdf",
+		given(regulatoryApiService.findFileById(ID)).willReturn(file("files/" + ID + "/" + OTHER_SHA256 + ".pdf",
 				OTHER_SHA256));
 
 		assertThatThrownBy(() -> regulatoryFileContentService.storeContent(ID, upload("application/pdf", PDF)))
@@ -303,7 +303,7 @@ class RegulatoryFileContentServiceImplTest {
 	@Test
 	void storeContentRejectedByTheRegulatoryApiDeletesTheObjectAndKeepsTheConflict() {
 		HttpClientErrorException conflict = conflict();
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(AWAITING_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(AWAITING_FILE);
 		given(regulatoryApiService.storeFileContent(ID, CONTENT_REQUEST)).willThrow(conflict);
 
 		assertThatThrownBy(() -> regulatoryFileContentService.storeContent(ID, upload("application/pdf", PDF)))
@@ -314,7 +314,7 @@ class RegulatoryFileContentServiceImplTest {
 	@Test
 	void storeContentRejectedByTheRegulatoryApiKeepsTheConflictWhenTheObjectCannotBeDeleted() {
 		HttpClientErrorException conflict = conflict();
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(AWAITING_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(AWAITING_FILE);
 		given(regulatoryApiService.storeFileContent(ID, CONTENT_REQUEST)).willThrow(conflict);
 		willThrow(new S3RegulatoryFilesStorageException(SdkClientException.create("S3 down"))).given(s3RegulatoryFilesStorageService).delete(OBJECT_KEY);
 
@@ -324,7 +324,7 @@ class RegulatoryFileContentServiceImplTest {
 
 	@Test
 	void storeContentWhenTheRegulatoryApiFailsKeepsTheObject() {
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(AWAITING_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(AWAITING_FILE);
 		given(regulatoryApiService.storeFileContent(ID, CONTENT_REQUEST)).willThrow(HttpServerErrorException
 			.create(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", null, new byte[0], StandardCharsets.UTF_8));
 
@@ -337,13 +337,13 @@ class RegulatoryFileContentServiceImplTest {
 
 	@Test
 	void storeContentWhenS3FailsRecordsNothing() {
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(AWAITING_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(AWAITING_FILE);
 		willThrow(new S3RegulatoryFilesStorageException(SdkClientException.create("S3 down"))).given(s3RegulatoryFilesStorageService)
 			.put(anyString(), anyString(), anyLong(), anyString(), any());
 
 		assertThatThrownBy(() -> regulatoryFileContentService.storeContent(ID, upload("application/pdf", PDF)))
 			.isInstanceOf(S3RegulatoryFilesStorageException.class);
-		then(regulatoryApiService).should().findRegulatoryApiFile(ID);
+		then(regulatoryApiService).should().findFileById(ID);
 		then(regulatoryApiService).shouldHaveNoMoreInteractions();
 	}
 
@@ -367,7 +367,7 @@ class RegulatoryFileContentServiceImplTest {
 	@Test
 	void storeContentAtTheLimitIsAccepted() {
 		regulatoryFileContentService = service(DataSize.ofBytes(PDF.length));
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(AWAITING_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(AWAITING_FILE);
 		given(regulatoryApiService.storeFileContent(ID, CONTENT_REQUEST)).willReturn(STORED_FILE);
 
 		assertThat(regulatoryFileContentService.storeContent(ID, upload("application/pdf", PDF))).isTrue();
@@ -427,7 +427,7 @@ class RegulatoryFileContentServiceImplTest {
 	@Test
 	void findContentReturnsTheObjectWithTheStoredMetadata() {
 		InputStream object = new ByteArrayInputStream(PDF);
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(STORED_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(STORED_FILE);
 		given(s3RegulatoryFilesStorageService.get(OBJECT_KEY)).willReturn(object);
 
 		assertThat(regulatoryFileContentService.findContent(ID)).isEqualTo(
@@ -436,7 +436,7 @@ class RegulatoryFileContentServiceImplTest {
 
 	@Test
 	void findContentOfAFileWithoutContentThrowsNoContent() {
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(AWAITING_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(AWAITING_FILE);
 
 		assertThatThrownBy(() -> regulatoryFileContentService.findContent(ID))
 			.isInstanceOf(FileHasNoContentException.class)
@@ -446,7 +446,7 @@ class RegulatoryFileContentServiceImplTest {
 
 	@Test
 	void deleteFileDeletesTheRowThenTheObject() {
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(STORED_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(STORED_FILE);
 
 		regulatoryFileContentService.deleteFile(ID);
 
@@ -457,7 +457,7 @@ class RegulatoryFileContentServiceImplTest {
 
 	@Test
 	void deleteFileWithoutContentDeletesOnlyTheRow() {
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(AWAITING_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(AWAITING_FILE);
 
 		regulatoryFileContentService.deleteFile(ID);
 
@@ -468,7 +468,7 @@ class RegulatoryFileContentServiceImplTest {
 	@Test
 	void deleteFileRefusedByTheRegulatoryApiKeepsTheObject() {
 		HttpClientErrorException conflict = conflict();
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(STORED_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(STORED_FILE);
 		willThrow(conflict).given(regulatoryApiService).deleteFile(ID);
 
 		assertThatThrownBy(() -> regulatoryFileContentService.deleteFile(ID)).isSameAs(conflict);
@@ -477,7 +477,7 @@ class RegulatoryFileContentServiceImplTest {
 
 	@Test
 	void deleteFileSucceedsWhenTheObjectCannotBeDeleted() {
-		given(regulatoryApiService.findRegulatoryApiFile(ID)).willReturn(STORED_FILE);
+		given(regulatoryApiService.findFileById(ID)).willReturn(STORED_FILE);
 		willThrow(new S3RegulatoryFilesStorageException(SdkClientException.create("S3 down"))).given(s3RegulatoryFilesStorageService).delete(OBJECT_KEY);
 
 		regulatoryFileContentService.deleteFile(ID);
