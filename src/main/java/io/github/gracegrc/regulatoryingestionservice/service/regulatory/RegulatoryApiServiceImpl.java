@@ -1,21 +1,16 @@
 package io.github.gracegrc.regulatoryingestionservice.service.regulatory;
 
 import io.github.gracegrc.regulatoryingestionservice.boot.client.RegulatoryApiClient;
-import io.github.gracegrc.regulatoryingestionservice.domain.mapper.RegulatoryAuthorityMapper;
-import io.github.gracegrc.regulatoryingestionservice.domain.mapper.RegulatoryFileMapper;
-import io.github.gracegrc.regulatoryingestionservice.domain.mapper.RegulatoryFrameworkMapper;
-import io.github.gracegrc.regulatoryingestionservice.domain.mapper.RegulatoryRequirementMapper;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryAuthorityRequestDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryAuthorityResponseDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileRequestDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileResponseDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFrameworkRequestDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFrameworkResponseDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementRequestDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiAuthorityRequestDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiAuthorityResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileContentRequestDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFrameworkRequestDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFrameworkResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiIngestionStatus;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementRequestDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementResponseDto;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -30,18 +25,18 @@ public class RegulatoryApiServiceImpl implements RegulatoryApiService {
 	}
 
 	@Override
-	public UUID createAuthority(RegulatoryAuthorityRequestDto request) {
-		return regulatoryApiClient.createAuthority(RegulatoryAuthorityMapper.toRegulatoryApiRequest(request));
+	public UUID createAuthority(RegulatoryApiAuthorityRequestDto request) {
+		return regulatoryApiClient.createAuthority(request);
 	}
 
 	@Override
-	public List<RegulatoryAuthorityResponseDto> findAllAuthorities() {
-		return regulatoryApiClient.findAllAuthorities().stream().map(RegulatoryAuthorityMapper::toResponseDto).toList();
+	public List<RegulatoryApiAuthorityResponseDto> findAllAuthorities() {
+		return regulatoryApiClient.findAllAuthorities();
 	}
 
 	@Override
-	public RegulatoryAuthorityResponseDto findAuthorityById(UUID id) {
-		return RegulatoryAuthorityMapper.toResponseDto(regulatoryApiClient.findAuthorityById(id));
+	public RegulatoryApiAuthorityResponseDto findAuthorityById(UUID id) {
+		return regulatoryApiClient.findAuthorityById(id);
 	}
 
 	@Override
@@ -50,21 +45,18 @@ public class RegulatoryApiServiceImpl implements RegulatoryApiService {
 	}
 
 	@Override
-	public UUID createFramework(RegulatoryFrameworkRequestDto request) {
-		return regulatoryApiClient.createFramework(RegulatoryFrameworkMapper.toRegulatoryApiRequest(request));
+	public UUID createFramework(RegulatoryApiFrameworkRequestDto request) {
+		return regulatoryApiClient.createFramework(request);
 	}
 
 	@Override
-	public List<RegulatoryFrameworkResponseDto> findAllFrameworks(UUID authorityId) {
-		return regulatoryApiClient.findAllFrameworks(authorityId)
-			.stream()
-			.map(RegulatoryFrameworkMapper::toResponseDto)
-			.toList();
+	public List<RegulatoryApiFrameworkResponseDto> findAllFrameworks(UUID authorityId) {
+		return regulatoryApiClient.findAllFrameworks(authorityId);
 	}
 
 	@Override
-	public RegulatoryFrameworkResponseDto findFrameworkById(UUID id) {
-		return RegulatoryFrameworkMapper.toResponseDto(regulatoryApiClient.findFrameworkById(id));
+	public RegulatoryApiFrameworkResponseDto findFrameworkById(UUID id) {
+		return regulatoryApiClient.findFrameworkById(id);
 	}
 
 	@Override
@@ -73,22 +65,17 @@ public class RegulatoryApiServiceImpl implements RegulatoryApiService {
 	}
 
 	@Override
-	public UUID createFile(RegulatoryFileRequestDto request) {
-		return regulatoryApiClient.createFile(RegulatoryFileMapper.toRegulatoryApiRequest(request));
+	public UUID createFile(RegulatoryApiFileRequestDto request) {
+		return regulatoryApiClient.createFile(request);
 	}
 
 	@Override
-	public List<RegulatoryFileResponseDto> findAllFiles(UUID frameworkId) {
-		return regulatoryApiClient.findAllFiles(frameworkId).stream().map(RegulatoryFileMapper::toResponseDto).toList();
+	public List<RegulatoryApiFileResponseDto> findAllFiles(UUID frameworkId) {
+		return regulatoryApiClient.findAllFiles(frameworkId);
 	}
 
 	@Override
-	public RegulatoryFileResponseDto findFileById(UUID id) {
-		return RegulatoryFileMapper.toResponseDto(regulatoryApiClient.findFileById(id));
-	}
-
-	@Override
-	public RegulatoryApiFileResponseDto findRegulatoryApiFile(UUID id) {
+	public RegulatoryApiFileResponseDto findFileById(UUID id) {
 		return regulatoryApiClient.findFileById(id);
 	}
 
@@ -108,21 +95,18 @@ public class RegulatoryApiServiceImpl implements RegulatoryApiService {
 	}
 
 	@Override
-	public UUID createRequirement(RegulatoryRequirementRequestDto request) {
-		return regulatoryApiClient.createRequirement(RegulatoryRequirementMapper.toRegulatoryApiRequest(request));
+	public UUID createRequirement(RegulatoryApiRequirementRequestDto request) {
+		return regulatoryApiClient.createRequirement(request);
 	}
 
 	@Override
-	public List<RegulatoryRequirementResponseDto> findAllRequirements(UUID fileId, UUID parentId) {
-		return regulatoryApiClient.findAllRequirements(fileId, parentId)
-			.stream()
-			.map(RegulatoryRequirementMapper::toResponseDto)
-			.toList();
+	public List<RegulatoryApiRequirementResponseDto> findAllRequirements(UUID fileId, UUID parentId) {
+		return regulatoryApiClient.findAllRequirements(fileId, parentId);
 	}
 
 	@Override
-	public RegulatoryRequirementResponseDto findRequirementById(UUID id) {
-		return RegulatoryRequirementMapper.toResponseDto(regulatoryApiClient.findRequirementById(id));
+	public RegulatoryApiRequirementResponseDto findRequirementById(UUID id) {
+		return regulatoryApiClient.findRequirementById(id);
 	}
 
 	@Override

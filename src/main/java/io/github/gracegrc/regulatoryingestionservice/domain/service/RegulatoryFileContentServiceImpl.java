@@ -79,7 +79,7 @@ public class RegulatoryFileContentServiceImpl implements RegulatoryFileContentSe
 		MultipartFile file = request.file();
 		checkPart(file);
 		Digest digest = digest(file);
-		RegulatoryApiFileResponseDto stored = regulatoryApiService.findRegulatoryApiFile(id);
+		RegulatoryApiFileResponseDto stored = regulatoryApiService.findFileById(id);
 		if (stored.sha256() != null) {
 			if (stored.sha256().equals(digest.sha256())) {
 				announceIfStored(stored);
@@ -107,7 +107,7 @@ public class RegulatoryFileContentServiceImpl implements RegulatoryFileContentSe
 
 	@Override
 	public RegulatoryFileContentResponseDto findContent(UUID id) {
-		RegulatoryApiFileResponseDto file = regulatoryApiService.findRegulatoryApiFile(id);
+		RegulatoryApiFileResponseDto file = regulatoryApiService.findFileById(id);
 		if (file.objectKey() == null) {
 			throw new FileHasNoContentException(id);
 		}
@@ -116,7 +116,7 @@ public class RegulatoryFileContentServiceImpl implements RegulatoryFileContentSe
 
 	@Override
 	public void deleteFile(UUID id) {
-		RegulatoryApiFileResponseDto file = regulatoryApiService.findRegulatoryApiFile(id);
+		RegulatoryApiFileResponseDto file = regulatoryApiService.findFileById(id);
 		regulatoryApiService.deleteFile(id);
 		if (file.objectKey() != null) {
 			deleteObject(file.objectKey());

@@ -8,8 +8,11 @@ import static org.mockito.BDDMockito.willThrow;
 
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryAuthorityRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryAuthorityResponseDto;
-import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryAuthorityService;
 import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileContentService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFrameworkService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryRequirementService;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
@@ -41,14 +44,23 @@ class RegulatoryIngestionServiceControllerTest {
 	private MockMvcTester mvc;
 
 	@MockitoBean
-	private RegulatoryApiService regulatoryApiService;
+	private RegulatoryAuthorityService regulatoryAuthorityService;
+
+	@MockitoBean
+	private RegulatoryFrameworkService regulatoryFrameworkService;
+
+	@MockitoBean
+	private RegulatoryFileService regulatoryFileService;
 
 	@MockitoBean
 	private RegulatoryFileContentService regulatoryFileContentService;
 
+	@MockitoBean
+	private RegulatoryRequirementService regulatoryRequirementService;
+
 	@Test
 	void postCreatesTheAuthorityAndReturnsAnEmptyBody() {
-		given(regulatoryApiService.createAuthority(new RegulatoryAuthorityRequestDto("EBA", "EU", "admin-console")))
+		given(regulatoryAuthorityService.create(new RegulatoryAuthorityRequestDto("EBA", "EU", "admin-console")))
 			.willReturn(ID);
 
 		assertThat(mvc.post().uri("/api/v1/authorities").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
@@ -68,12 +80,12 @@ class RegulatoryIngestionServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"name\":\"must not be blank\","
 					+ "\"createdBy\":\"must not be blank\"}}");
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryAuthorityService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void getReturnsTheList() {
-		given(regulatoryApiService.findAllAuthorities()).willReturn(List.of(AUTHORITY));
+		given(regulatoryAuthorityService.findAll()).willReturn(List.of(AUTHORITY));
 
 		assertThat(mvc.get().uri("/api/v1/authorities")).hasStatusOk()
 			.bodyJson()
@@ -82,7 +94,7 @@ class RegulatoryIngestionServiceControllerTest {
 
 	@Test
 	void getByIdReturnsTheAuthority() {
-		given(regulatoryApiService.findAuthorityById(ID)).willReturn(AUTHORITY);
+		given(regulatoryAuthorityService.findById(ID)).willReturn(AUTHORITY);
 
 		assertThat(mvc.get().uri("/api/v1/authorities/{id}", ID)).hasStatusOk()
 			.bodyJson()
@@ -92,7 +104,7 @@ class RegulatoryIngestionServiceControllerTest {
 	@Test
 	void getByIdWithAMalformedIdReturnsBadRequest() {
 		assertThat(mvc.get().uri("/api/v1/authorities/not-a-uuid")).hasStatus(HttpStatus.BAD_REQUEST);
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryAuthorityService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -100,7 +112,7 @@ class RegulatoryIngestionServiceControllerTest {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"An authority named 'EBA' already exists\"}";
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_PROBLEM_JSON);
-		given(regulatoryApiService.createAuthority(any())).willThrow(HttpClientErrorException.create(HttpStatus.CONFLICT,
+		given(regulatoryAuthorityService.create(any())).willThrow(HttpClientErrorException.create(HttpStatus.CONFLICT,
 				"Conflict", headers, problem.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8));
 
 		assertThat(mvc.post().uri("/api/v1/authorities").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
@@ -112,7 +124,7 @@ class RegulatoryIngestionServiceControllerTest {
 
 	@Test
 	void aClientErrorWithoutHeadersIsReturnedWithItsStatusAndBody() {
-		given(regulatoryApiService.findAuthorityById(ID)).willThrow(HttpClientErrorException.create(HttpStatus.NOT_FOUND,
+		given(regulatoryAuthorityService.findById(ID)).willThrow(HttpClientErrorException.create(HttpStatus.NOT_FOUND,
 				"Not Found", null, "Not Found".getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8));
 
 		assertThat(mvc.get().uri("/api/v1/authorities/{id}", ID)).hasStatus(HttpStatus.NOT_FOUND)
@@ -122,7 +134,7 @@ class RegulatoryIngestionServiceControllerTest {
 
 	@Test
 	void aServerErrorFromTheRegulatoryApiReturnsBadGateway() {
-		given(regulatoryApiService.findAllAuthorities())
+		given(regulatoryAuthorityService.findAll())
 			.willThrow(HttpServerErrorException.create(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error",
 					HttpHeaders.EMPTY, new byte[0], StandardCharsets.UTF_8));
 
@@ -133,7 +145,7 @@ class RegulatoryIngestionServiceControllerTest {
 
 	@Test
 	void anInvalidResponseFromTheRegulatoryApiReturnsBadGateway() {
-		given(regulatoryApiService.createAuthority(any()))
+		given(regulatoryAuthorityService.create(any()))
 			.willThrow(new RestClientException("The Regulatory API did not return the location of the new authority"));
 
 		assertThat(mvc.post().uri("/api/v1/authorities").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
@@ -145,7 +157,7 @@ class RegulatoryIngestionServiceControllerTest {
 
 	@Test
 	void anUnreachableRegulatoryApiReturnsBadGateway() {
-		given(regulatoryApiService.findAllAuthorities()).willThrow(new ResourceAccessException("Connection refused"));
+		given(regulatoryAuthorityService.findAll()).willThrow(new ResourceAccessException("Connection refused"));
 
 		assertThat(mvc.get().uri("/api/v1/authorities")).hasStatus(HttpStatus.BAD_GATEWAY)
 			.bodyJson()
@@ -155,7 +167,7 @@ class RegulatoryIngestionServiceControllerTest {
 	@Test
 	void deleteReturnsNoContent() {
 		assertThat(mvc.delete().uri("/api/v1/authorities/{id}", ID)).hasStatus(HttpStatus.NO_CONTENT).body().isEmpty();
-		then(regulatoryApiService).should().deleteAuthority(ID);
+		then(regulatoryAuthorityService).should().delete(ID);
 	}
 
 	@Test
@@ -165,8 +177,8 @@ class RegulatoryIngestionServiceControllerTest {
 		headers.setContentType(MediaType.APPLICATION_PROBLEM_JSON);
 		willThrow(HttpClientErrorException.create(HttpStatus.NOT_FOUND, "Not Found", headers,
 				problem.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8))
-			.given(regulatoryApiService)
-			.deleteAuthority(ID);
+			.given(regulatoryAuthorityService)
+			.delete(ID);
 
 		assertThat(mvc.delete().uri("/api/v1/authorities/{id}", ID)).hasStatus(HttpStatus.NOT_FOUND)
 			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -176,7 +188,7 @@ class RegulatoryIngestionServiceControllerTest {
 
 	@Test
 	void deleteWhenTheRegulatoryApiIsUnreachableReturnsBadGateway() {
-		willThrow(new ResourceAccessException("Connection refused")).given(regulatoryApiService).deleteAuthority(ID);
+		willThrow(new ResourceAccessException("Connection refused")).given(regulatoryAuthorityService).delete(ID);
 
 		assertThat(mvc.delete().uri("/api/v1/authorities/{id}", ID)).hasStatus(HttpStatus.BAD_GATEWAY);
 	}
@@ -184,7 +196,7 @@ class RegulatoryIngestionServiceControllerTest {
 	@Test
 	void deleteWithAMalformedIdReturnsBadRequest() {
 		assertThat(mvc.delete().uri("/api/v1/authorities/not-a-uuid")).hasStatus(HttpStatus.BAD_REQUEST);
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryAuthorityService).shouldHaveNoInteractions();
 	}
 
 }

@@ -1,44 +1,41 @@
 package io.github.gracegrc.regulatoryingestionservice.service.regulatory;
 
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryAuthorityRequestDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryAuthorityResponseDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileRequestDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFileResponseDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFrameworkRequestDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFrameworkResponseDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementRequestDto;
-import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiAuthorityRequestDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiAuthorityResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileContentRequestDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFileResponseDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFrameworkRequestDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiFrameworkResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiIngestionStatus;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementRequestDto;
+import io.github.gracegrc.regulatoryingestionservice.service.model.dto.RegulatoryApiRequirementResponseDto;
 import java.util.List;
 import java.util.UUID;
 
 public interface RegulatoryApiService {
 
-	UUID createAuthority(RegulatoryAuthorityRequestDto request);
+	UUID createAuthority(RegulatoryApiAuthorityRequestDto request);
 
-	List<RegulatoryAuthorityResponseDto> findAllAuthorities();
+	List<RegulatoryApiAuthorityResponseDto> findAllAuthorities();
 
-	RegulatoryAuthorityResponseDto findAuthorityById(UUID id);
+	RegulatoryApiAuthorityResponseDto findAuthorityById(UUID id);
 
 	void deleteAuthority(UUID id);
 
-	UUID createFramework(RegulatoryFrameworkRequestDto request);
+	UUID createFramework(RegulatoryApiFrameworkRequestDto request);
 
-	List<RegulatoryFrameworkResponseDto> findAllFrameworks(UUID authorityId);
+	List<RegulatoryApiFrameworkResponseDto> findAllFrameworks(UUID authorityId);
 
-	RegulatoryFrameworkResponseDto findFrameworkById(UUID id);
+	RegulatoryApiFrameworkResponseDto findFrameworkById(UUID id);
 
 	void deleteFramework(UUID id);
 
-	UUID createFile(RegulatoryFileRequestDto request);
+	UUID createFile(RegulatoryApiFileRequestDto request);
 
-	List<RegulatoryFileResponseDto> findAllFiles(UUID frameworkId);
+	List<RegulatoryApiFileResponseDto> findAllFiles(UUID frameworkId);
 
-	RegulatoryFileResponseDto findFileById(UUID id);
-
-	RegulatoryApiFileResponseDto findRegulatoryApiFile(UUID id);
+	RegulatoryApiFileResponseDto findFileById(UUID id);
 
 	RegulatoryApiFileResponseDto storeFileContent(UUID id, RegulatoryApiFileContentRequestDto request);
 
@@ -46,11 +43,11 @@ public interface RegulatoryApiService {
 
 	void deleteFile(UUID id);
 
-	UUID createRequirement(RegulatoryRequirementRequestDto request);
+	UUID createRequirement(RegulatoryApiRequirementRequestDto request);
 
-	List<RegulatoryRequirementResponseDto> findAllRequirements(UUID fileId, UUID parentId);
+	List<RegulatoryApiRequirementResponseDto> findAllRequirements(UUID fileId, UUID parentId);
 
-	RegulatoryRequirementResponseDto findRequirementById(UUID id);
+	RegulatoryApiRequirementResponseDto findRequirementById(UUID id);
 
 	void deleteRequirement(UUID id);
 

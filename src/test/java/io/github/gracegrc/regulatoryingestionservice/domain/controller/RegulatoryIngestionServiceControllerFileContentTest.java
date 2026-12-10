@@ -14,9 +14,12 @@ import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.File
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileNotAnnouncedException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.FileTooLargeException;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.exception.NotAPdfException;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryAuthorityService;
 import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileContentService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFrameworkService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryRequirementService;
 import io.github.gracegrc.regulatoryingestionservice.service.model.exception.S3RegulatoryFilesStorageException;
-import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -52,10 +55,19 @@ class RegulatoryIngestionServiceControllerFileContentTest {
 	private MockMvcTester mvc;
 
 	@MockitoBean
-	private RegulatoryApiService regulatoryApiService;
+	private RegulatoryAuthorityService regulatoryAuthorityService;
+
+	@MockitoBean
+	private RegulatoryFrameworkService regulatoryFrameworkService;
+
+	@MockitoBean
+	private RegulatoryFileService regulatoryFileService;
 
 	@MockitoBean
 	private RegulatoryFileContentService regulatoryFileContentService;
+
+	@MockitoBean
+	private RegulatoryRequirementService regulatoryRequirementService;
 
 	private static HttpClientErrorException clientError(HttpStatus status, String problem) {
 		HttpHeaders headers = new HttpHeaders();

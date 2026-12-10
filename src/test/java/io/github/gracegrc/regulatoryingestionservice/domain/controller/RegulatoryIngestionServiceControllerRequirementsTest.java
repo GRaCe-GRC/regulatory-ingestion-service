@@ -8,8 +8,11 @@ import static org.mockito.BDDMockito.willThrow;
 
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
-import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryAuthorityService;
 import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileContentService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFrameworkService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryRequirementService;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
@@ -45,10 +48,19 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 	private MockMvcTester mvc;
 
 	@MockitoBean
-	private RegulatoryApiService regulatoryApiService;
+	private RegulatoryAuthorityService regulatoryAuthorityService;
+
+	@MockitoBean
+	private RegulatoryFrameworkService regulatoryFrameworkService;
+
+	@MockitoBean
+	private RegulatoryFileService regulatoryFileService;
 
 	@MockitoBean
 	private RegulatoryFileContentService regulatoryFileContentService;
+
+	@MockitoBean
+	private RegulatoryRequirementService regulatoryRequirementService;
 
 	private static HttpClientErrorException clientError(HttpStatus status, String problem) {
 		HttpHeaders headers = new HttpHeaders();
@@ -59,7 +71,7 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 
 	@Test
 	void postCreatesTheRequirementAndReturnsAnEmptyBody() {
-		given(regulatoryApiService.createRequirement(new RegulatoryRequirementRequestDto(FILE_ID, PARENT_ID,
+		given(regulatoryRequirementService.create(new RegulatoryRequirementRequestDto(FILE_ID, PARENT_ID,
 				"164.308(a)(4)(i)", null, null, "admin-console")))
 			.willReturn(ID);
 
@@ -80,14 +92,14 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"fileId\":\"must not be null\","
 					+ "\"provisionRef\":\"must not be blank\",\"heading\":\"size must be between 0 and 255\"}}");
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryRequirementService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void postWithADuplicateProvisionRefReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"A requirement with provision reference "
 				+ "'164.308(a)(4)(i)' already exists in file " + FILE_ID + "\"}";
-		given(regulatoryApiService.createRequirement(any())).willThrow(clientError(HttpStatus.CONFLICT, problem));
+		given(regulatoryRequirementService.create(any())).willThrow(clientError(HttpStatus.CONFLICT, problem));
 
 		assertThat(mvc.post().uri("/api/v1/requirements").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
 			.hasStatus(HttpStatus.CONFLICT)
@@ -100,7 +112,7 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 	void postWithAParentInAnotherFileReturnsTheBadRequestUnchanged() {
 		String problem = "{\"title\":\"Bad Request\",\"status\":400,\"detail\":\"Parent requirement " + PARENT_ID
 				+ " is not in file " + FILE_ID + "\"}";
-		given(regulatoryApiService.createRequirement(any())).willThrow(clientError(HttpStatus.BAD_REQUEST, problem));
+		given(regulatoryRequirementService.create(any())).willThrow(clientError(HttpStatus.BAD_REQUEST, problem));
 
 		assertThat(mvc.post().uri("/api/v1/requirements").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
 			.hasStatus(HttpStatus.BAD_REQUEST)
@@ -110,7 +122,7 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 
 	@Test
 	void postWhenTheRegulatoryApiReturnsNoLocationReturnsBadGateway() {
-		given(regulatoryApiService.createRequirement(any())).willThrow(
+		given(regulatoryRequirementService.create(any())).willThrow(
 				new RestClientException("The Regulatory API did not return the location of the new requirement"));
 
 		assertThat(mvc.post().uri("/api/v1/requirements").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
@@ -122,7 +134,7 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 
 	@Test
 	void getReturnsTheList() {
-		given(regulatoryApiService.findAllRequirements(null, null)).willReturn(List.of(REQUIREMENT));
+		given(regulatoryRequirementService.findAll(null, null)).willReturn(List.of(REQUIREMENT));
 
 		assertThat(mvc.get().uri("/api/v1/requirements")).hasStatusOk()
 			.bodyJson()
@@ -131,7 +143,7 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 
 	@Test
 	void getWithAFileIdAndAParentIdPassesBothFilters() {
-		given(regulatoryApiService.findAllRequirements(FILE_ID, PARENT_ID)).willReturn(List.of(REQUIREMENT));
+		given(regulatoryRequirementService.findAll(FILE_ID, PARENT_ID)).willReturn(List.of(REQUIREMENT));
 
 		assertThat(mvc.get()
 			.uri("/api/v1/requirements")
@@ -145,12 +157,12 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 	void getWithAMalformedParentIdReturnsBadRequest() {
 		assertThat(mvc.get().uri("/api/v1/requirements").param("parentId", "not-a-uuid"))
 			.hasStatus(HttpStatus.BAD_REQUEST);
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryRequirementService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void getByIdReturnsTheRequirement() {
-		given(regulatoryApiService.findRequirementById(ID)).willReturn(REQUIREMENT);
+		given(regulatoryRequirementService.findById(ID)).willReturn(REQUIREMENT);
 
 		assertThat(mvc.get().uri("/api/v1/requirements/{id}", ID)).hasStatusOk()
 			.bodyJson()
@@ -163,14 +175,14 @@ class RegulatoryIngestionServiceControllerRequirementsTest {
 		assertThat(mvc.delete().uri("/api/v1/requirements/{id}", ID)).hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(regulatoryApiService).should().deleteRequirement(ID);
+		then(regulatoryRequirementService).should().delete(ID);
 	}
 
 	@Test
 	void deleteOfARequirementWithChildrenReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"Requirement " + ID
 				+ " has child requirements. Delete them first.\"}";
-		willThrow(clientError(HttpStatus.CONFLICT, problem)).given(regulatoryApiService).deleteRequirement(ID);
+		willThrow(clientError(HttpStatus.CONFLICT, problem)).given(regulatoryRequirementService).delete(ID);
 
 		assertThat(mvc.delete().uri("/api/v1/requirements/{id}", ID)).hasStatus(HttpStatus.CONFLICT)
 			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)

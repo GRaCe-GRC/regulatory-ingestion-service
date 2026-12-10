@@ -10,8 +10,11 @@ import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.Regulatory
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryFrameworkResponseDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.regulatoryingestionservice.domain.model.dto.RegulatoryRequirementResponseDto;
-import io.github.gracegrc.regulatoryingestionservice.service.regulatory.RegulatoryApiService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryAuthorityService;
 import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileContentService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFileService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryFrameworkService;
+import io.github.gracegrc.regulatoryingestionservice.domain.service.RegulatoryRequirementService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -38,71 +41,82 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RequestMapping("/api/v1")
 public class RegulatoryIngestionServiceController {
 
-	private final RegulatoryApiService regulatoryApiService;
+	private final RegulatoryAuthorityService regulatoryAuthorityService;
+
+	private final RegulatoryFrameworkService regulatoryFrameworkService;
+
+	private final RegulatoryFileService regulatoryFileService;
 
 	private final RegulatoryFileContentService regulatoryFileContentService;
 
-	public RegulatoryIngestionServiceController(RegulatoryApiService regulatoryApiService,
-			RegulatoryFileContentService regulatoryFileContentService) {
-		this.regulatoryApiService = regulatoryApiService;
+	private final RegulatoryRequirementService regulatoryRequirementService;
+
+	public RegulatoryIngestionServiceController(RegulatoryAuthorityService regulatoryAuthorityService,
+			RegulatoryFrameworkService regulatoryFrameworkService, RegulatoryFileService regulatoryFileService,
+			RegulatoryFileContentService regulatoryFileContentService,
+			RegulatoryRequirementService regulatoryRequirementService) {
+		this.regulatoryAuthorityService = regulatoryAuthorityService;
+		this.regulatoryFrameworkService = regulatoryFrameworkService;
+		this.regulatoryFileService = regulatoryFileService;
 		this.regulatoryFileContentService = regulatoryFileContentService;
+		this.regulatoryRequirementService = regulatoryRequirementService;
 	}
 
 	@PostMapping("/authorities")
 	public ResponseEntity<Void> createAuthority(@Valid @RequestBody RegulatoryAuthorityRequestDto request) {
-		return created(regulatoryApiService.createAuthority(request));
+		return created(regulatoryAuthorityService.create(request));
 	}
 
 	@GetMapping("/authorities")
 	public List<RegulatoryAuthorityResponseDto> findAllAuthorities() {
-		return regulatoryApiService.findAllAuthorities();
+		return regulatoryAuthorityService.findAll();
 	}
 
 	@GetMapping("/authorities/{id}")
 	public RegulatoryAuthorityResponseDto findAuthorityById(@PathVariable UUID id) {
-		return regulatoryApiService.findAuthorityById(id);
+		return regulatoryAuthorityService.findById(id);
 	}
 
 	@DeleteMapping("/authorities/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deleteAuthority(@PathVariable UUID id) {
-		regulatoryApiService.deleteAuthority(id);
+		regulatoryAuthorityService.delete(id);
 	}
 
 	@PostMapping("/frameworks")
 	public ResponseEntity<Void> createFramework(@Valid @RequestBody RegulatoryFrameworkRequestDto request) {
-		return created(regulatoryApiService.createFramework(request));
+		return created(regulatoryFrameworkService.create(request));
 	}
 
 	@GetMapping("/frameworks")
 	public List<RegulatoryFrameworkResponseDto> findAllFrameworks(@RequestParam(required = false) UUID authorityId) {
-		return regulatoryApiService.findAllFrameworks(authorityId);
+		return regulatoryFrameworkService.findAll(authorityId);
 	}
 
 	@GetMapping("/frameworks/{id}")
 	public RegulatoryFrameworkResponseDto findFrameworkById(@PathVariable UUID id) {
-		return regulatoryApiService.findFrameworkById(id);
+		return regulatoryFrameworkService.findById(id);
 	}
 
 	@DeleteMapping("/frameworks/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deleteFramework(@PathVariable UUID id) {
-		regulatoryApiService.deleteFramework(id);
+		regulatoryFrameworkService.delete(id);
 	}
 
 	@PostMapping("/files")
 	public ResponseEntity<Void> createFile(@Valid @RequestBody RegulatoryFileRequestDto request) {
-		return created(regulatoryApiService.createFile(request));
+		return created(regulatoryFileService.create(request));
 	}
 
 	@GetMapping("/files")
 	public List<RegulatoryFileResponseDto> findAllFiles(@RequestParam(required = false) UUID frameworkId) {
-		return regulatoryApiService.findAllFiles(frameworkId);
+		return regulatoryFileService.findAll(frameworkId);
 	}
 
 	@GetMapping("/files/{id}")
 	public RegulatoryFileResponseDto findFileById(@PathVariable UUID id) {
-		return regulatoryApiService.findFileById(id);
+		return regulatoryFileService.findById(id);
 	}
 
 	@DeleteMapping("/files/{id}")
@@ -134,24 +148,24 @@ public class RegulatoryIngestionServiceController {
 
 	@PostMapping("/requirements")
 	public ResponseEntity<Void> createRequirement(@Valid @RequestBody RegulatoryRequirementRequestDto request) {
-		return created(regulatoryApiService.createRequirement(request));
+		return created(regulatoryRequirementService.create(request));
 	}
 
 	@GetMapping("/requirements")
 	public List<RegulatoryRequirementResponseDto> findAllRequirements(@RequestParam(required = false) UUID fileId,
 			@RequestParam(required = false) UUID parentId) {
-		return regulatoryApiService.findAllRequirements(fileId, parentId);
+		return regulatoryRequirementService.findAll(fileId, parentId);
 	}
 
 	@GetMapping("/requirements/{id}")
 	public RegulatoryRequirementResponseDto findRequirementById(@PathVariable UUID id) {
-		return regulatoryApiService.findRequirementById(id);
+		return regulatoryRequirementService.findById(id);
 	}
 
 	@DeleteMapping("/requirements/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deleteRequirement(@PathVariable UUID id) {
-		regulatoryApiService.deleteRequirement(id);
+		regulatoryRequirementService.delete(id);
 	}
 
 	private static ResponseEntity<Void> created(UUID id) {
