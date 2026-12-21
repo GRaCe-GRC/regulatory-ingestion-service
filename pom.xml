@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.1</version>
+		<version>4.2.1</version>
 		<relativePath/>
 	</parent>
 	<groupId>io.github.gracegrc</groupId>
@@ -27,7 +27,7 @@
 		<revision>0.0.1-SNAPSHOT</revision>
 		<java.version>25</java.version>
 		<argLine></argLine>
-		<aws-sdk.version>2.60.2</aws-sdk.version>
+		<aws-sdk.version>2.61.3</aws-sdk.version>
 		<archunit.version>1.5.1</archunit.version>
 	</properties>
 	<dependencyManagement>
@@ -95,7 +95,7 @@
 		<dependency>
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-			<version>3.1.1</version>
+			<version>3.3.0</version>
 		</dependency>
 
 		<dependency>
